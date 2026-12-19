@@ -8,6 +8,7 @@ Managed by `.github/workflows/bible-post-merge.yml` via `scripts/sync_bible.py -
 Do not edit between the markers.
 
 <!-- PR-LOG:START -->
+- #21: [M4-2: Serve win probability, top factors and enemy threats at hero select](https://github.com/cadenbrannan2004-pixel/Soul-Ledger/pull/21), merged 2026-12-19
 - #20: [M4-1: Serve health, heroes and items through a local FastAPI app](https://github.com/cadenbrannan2004-pixel/Soul-Ledger/pull/20), merged 2026-12-19
 - #19: [M2-7: Detect power spikes for the top threat and every counter](https://github.com/cadenbrannan2004-pixel/Soul-Ledger/pull/19), merged 2026-12-19
 - #18: [M2-6: Rank “Who Counters You” threats from hero matchups and live resources](https://github.com/cadenbrannan2004-pixel/Soul-Ledger/pull/18), merged 2026-12-18
