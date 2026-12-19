@@ -442,3 +442,37 @@ On 100 distinct twelve-player rosters from `/v1/matches/active` on
 2026-12-19, 91 unknown-side predictions displayed a picks factor.
 Comparing the two descriptions gave mixed wording in 67 of those 91.
 Selecting names from averaged hero contributions reduced that to 13 of 91.
+
+## ADR-013: Ship the win model in Git
+
+**Status:** Accepted
+**Date:** 2026-12-19
+
+### Context
+
+Instant Matchup needs the calibrated LightGBM model. A fresh clone could
+list heroes but returned 503 for predictions. Rebuilding the model requires
+a large data export and training run. The M2-8 model and its aggregate
+evaluation together take under 700 KB.
+
+### Decision
+
+Publish `models/win_model.json` and `models/win_model.metrics.json` in
+the public repository. Keep the code, model and evaluation at the same
+revision. Preserve exact bytes across checkouts and record the SHA-256
+checksums in the [architecture notes](ARCHITECTURE.md#bundled-model-files).
+Keep the draft baseline, experiments and training records out of Git.
+
+A GitHub Release download would require an extra installation step and
+a way to match each checkout to the right release. Keeping the only
+working copy on the owner's Mac would leave other clones unable to
+predict and make recovery depend on that machine.
+
+### Consequences
+
+After setup, a clone can predict as soon as the service fetches its
+assets and matchup statistics. CI loads the bundled file and scores a
+draft offline. Each retrain adds to repository history. Train candidates
+under ignored names, review both files for private data, and publish
+the selected pair with updated scores and checksums. Reassess calibration
+as Deadlock patches change the game.

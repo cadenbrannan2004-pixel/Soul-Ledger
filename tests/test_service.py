@@ -464,7 +464,7 @@ def _assert_model_unavailable(upstream, roster):
             assert client.get(path).status_code == 200
         response = client.post("/api/matchup", json=roster)
         assert response.status_code == 503
-        assert "models/win_model.json" in response.json()["detail"]
+        assert "Restore models/win_model.json from Git" in response.json()["detail"]
         assert "restart" in response.json()["detail"]
         assert upstream.call_count == 3
 

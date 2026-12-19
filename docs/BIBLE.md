@@ -181,9 +181,9 @@ hand. CI fails if it is stale.
 | `tests/test_sync_bible.py` | 24 |
 | `tests/test_threats.py` | 12 |
 | `tests/test_timeline.py` | 14 |
-| `tests/test_train_win_model.py` | 7 |
+| `tests/test_train_win_model.py` | 8 |
 
-214 tests in 17 files.
+215 tests in 17 files.
 
 ### Milestone progress (`docs/MILESTONES.md`)
 
@@ -215,6 +215,7 @@ hand. CI fails if it is stale.
 | ADR-010 | One current threat list with persistent counter tags | Accepted |
 | ADR-011 | Power spikes for the top threat and every counter | Accepted |
 | ADR-012 | Hero-select predictions with an unknown side | Accepted |
+| ADR-013 | Ship the win model in Git | Accepted |
 
-12 ADRs recorded.
+13 ADRs recorded.
 <!-- AUTO-SYNC:END -->

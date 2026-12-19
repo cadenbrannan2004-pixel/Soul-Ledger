@@ -12,7 +12,8 @@ __pycache__/
 data/*/*
 !data/*/.gitkeep
 models/*
-!models/.gitkeep
+!models/win_model.json
+!models/win_model.metrics.json
 
 # Frontend
 web/node_modules/

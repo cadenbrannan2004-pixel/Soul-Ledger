@@ -19,6 +19,16 @@ from soulledger.train_win_model import (
 )
 
 
+def test_bundled_win_model_predicts_a_draft(match_rows):
+    model = WinModel.load()
+    for row, hero_id in zip(match_rows, model.hero_ids[:12], strict=True):
+        row["hero_id"] = hero_id
+    state = Timeline(match_rows, item_ids=[]).state_at(0)
+    priors = Priors(0, {}, {}, {}, tuple(model.hero_ids))
+    draft = snapshot(state, 0, priors, model_hero_ids=model.hero_ids)
+    assert 0 < model.predict(draft) < 1
+
+
 def test_weights_and_validation_keep_games_together():
     ids = np.array([6, 1, 3, 1, 5, 6, 6])
     assert match_weights(ids) == pytest.approx([1 / 3, 0.5, 1, 0.5, 1, 1 / 3, 1 / 3])

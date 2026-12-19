@@ -20,10 +20,9 @@ npm ci --prefix web
 
 ## Try the Live Companion
 
-Instant Matchup uses the local service and a trained `models/win_model.json`.
-This branch still needs a local model. A fresh clone can load heroes but the
-prediction endpoint returns 503 until you add the model and restart the service.
-See [Train the win model](#train-the-win-model) if you need to build one.
+The repository includes the [trained win model](#bundled-win-model).
+After setup you can predict a draft without downloading a model separately,
+ingesting match history or training anything.
 
 After setup, open two terminals at the repository root. Start the API in the first.
 
@@ -84,9 +83,7 @@ access and restart. The lists work without a model.
 
 ### Predict a matchup
 
-Place a trained `models/win_model.json` in the repository before startup.
-The model is git-ignored and absent from a fresh clone. See
-[Train the win model](#train-the-win-model) to build one locally.
+With the service running, try the following roster.
 
 ```bash
 curl -sS http://127.0.0.1:8000/api/matchup \
@@ -104,9 +101,30 @@ A contribution of 0.01 means one percentage point.
 Each `unmodeled_pick` warning names a hero whose pick effect the model
 cannot score. Their matchup history still counts when available.
 Malformed requests return 422 and invalid rosters return 400. A missing
-or invalid model returns 503 with restart instructions. The first prediction each UTC
-day may need the Deadlock API to fetch matchup and synergy data. If that
-fails, retry the request when the API recovers.
+or invalid model returns 503. Back up any local retraining work, run
+`git restore --source=HEAD -- models/win_model.json models/win_model.metrics.json`
+and restart the service. The first prediction each UTC day may need the Deadlock
+API to fetch matchup and synergy data. If that fails, retry when the API recovers.
+
+## Bundled win model
+
+The service reads `models/win_model.json` once at startup. Predictions leave
+both the model and its [evaluation report](models/win_model.metrics.json)
+unchanged. The M2-8 sample covers 116,510 Normal matches from Dec 11–18, 2026
+(UTC). The earliest 93,208 trained the model, the next 11,651 supported
+selection and calibration, and the final 11,651 were held out for testing.
+
+| Held-out predictions | Log loss | Brier score | AUC |
+|---|---:|---:|---:|
+| Hero select, known side | 0.66358 | 0.23561 | 0.63587 |
+| All snapshots | 0.54317 | 0.18471 | 0.79366 |
+
+The draft-only baseline had slightly lower log loss at hero select (0.66132).
+The shared model performed better across the full game. The test spans parts
+of just two days. Deadlock patches can make these estimates less accurate,
+and new heroes have no learned pick effect until the next retrain. See the
+[evaluation](docs/ARCHITECTURE.md#multi-day-retrain-m2-8) and
+[file checksums](docs/ARCHITECTURE.md#bundled-model-files).
 
 ## Load recent match history
 
@@ -137,22 +155,47 @@ fetches assets and historical analytics for each uncached match day.
 
 ## Train the win model
 
-For multi-day history on an 8 GB machine, sample whole matches across all eligible
-starts. The example uses the M2-8 sample size. Use a fresh Normal database if you
-want exactly the requested window, since ingest retains earlier matches.
+Retraining is optional. **The default training command overwrites both tracked
+files.** For experiments, use the ignored candidate path below. After
+[loading Normal games](#load-recent-match-history), sample whole matches across
+eligible starts. M2-8 used seven days and the sample size below. Use a fresh
+Normal database for an exact window because ingest keeps older matches.
 
 ```bash
 .venv/bin/python -m soulledger.dataset --sample 116510
-.venv/bin/python -m soulledger.train_win_model data/processed/training-sample-116510.parquet
-.venv/bin/python scripts/plot_calibration.py
+.venv/bin/python -m soulledger.train_win_model data/processed/training-sample-116510.parquet --output models/candidate.json
+git diff --no-index models/win_model.metrics.json models/candidate.metrics.json
 ```
 
-Training saves the calibrated model, the M2-3 baseline refitted on the same dataset
-and their metrics under `models/`. Without a dataset argument it reads the full
-`data/processed/training.parquet`. Plotting uses the development
-dependency Matplotlib and writes four test diagrams to `docs/calibration/`.
-See [M2-8 results](docs/ARCHITECTURE.md#multi-day-retrain-m2-8) for the split
-and weighting rules.
+The diff exits with status 1 when scores differ. Check split sizes, validation
+selection and calibration by phase. Compare draft and full-game test scores
+with the baseline refitted on the same matches. Lower log loss and Brier score
+and higher AUC are better. For a direct comparison with the previous model,
+score both on the same unseen matches. Keep test results out of tuning.
+
+To publish an accepted run, first inspect both candidate files for private
+paths, identifiers and individual records. On a new branch, replace the pair
+together, regenerate the calibration plots and record the new checksums.
+
+```bash
+cp models/candidate.json models/win_model.json
+cp models/candidate.metrics.json models/win_model.metrics.json
+.venv/bin/python scripts/plot_calibration.py
+shasum -a 256 models/win_model.json models/win_model.metrics.json
+```
+
+Update the training window, counts, scores, limits and checksums in this README
+and the architecture notes, then update the changelog. Keep the generated
+`*.draft*.json` baseline files and training data out of Git.
+
+```bash
+make sync-bible && make check
+git add models/win_model.json models/win_model.metrics.json docs/calibration/ README.md docs/ARCHITECTURE.md docs/CHANGELOG.md docs/BIBLE.md
+git diff --cached --stat
+git commit -m "Refresh the calibrated win model and evaluation"
+```
+
+Restart the service to load the replacement.
 
 ## Common commands
 
