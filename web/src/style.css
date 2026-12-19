@@ -696,10 +696,23 @@ button:disabled {
   gap: 20px;
   margin: 10px 0 4px;
 }
+.forecast {
+  --outlook: var(--gold);
+}
+.forecast[data-outlook="Ahead"] {
+  --outlook: var(--up);
+}
+.forecast[data-outlook="Behind"] {
+  --outlook: var(--down);
+}
+.estimate b {
+  color: var(--outlook);
+  font-size: 16px;
+}
 .estimate strong {
   font: clamp(50px, 5.4vw, 74px) var(--display);
   letter-spacing: -3px;
-  color: var(--up);
+  color: var(--outlook);
 }
 .estimate span,
 .units {
@@ -708,12 +721,12 @@ button:disabled {
 }
 .odds {
   height: 8px;
-  background: var(--down);
+  background: var(--edge);
   border-radius: 6px;
   overflow: hidden;
 }
 .odds div {
-  background: var(--up);
+  background: var(--outlook);
   height: 100%;
   border-right: 3px solid var(--surface);
 }
@@ -735,6 +748,10 @@ button:disabled {
 .factor p,
 .units {
   margin-top: 5px;
+}
+.noCounters {
+  margin: 0 0 12px;
+  color: var(--muted);
 }
 .ranking ol {
   margin: 0;

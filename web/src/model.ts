@@ -4,6 +4,8 @@ export type Hero = components["schemas"]["Hero"];
 export type Draft = components["schemas"]["MatchupRequest"];
 export type Prediction = components["schemas"]["MatchupResponse"];
 
+export const sideNames = { Team0: "Hidden King", Team1: "Archmother" };
+
 export interface Item {
   id: number;
   name: string;

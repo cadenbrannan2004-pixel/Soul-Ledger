@@ -37,6 +37,10 @@ Do not edit between the markers.
 
 ### Milestone 4: Live In-Game Companion Web App
 
+- Hero select uses Hidden King and Archmother, labels the draft outlook
+  and calls out drafts without strong counters. A rounded tie on one
+  side no longer triggers an uneven-history warning for nearly equal rates.
+
 - Bundled the calibrated M2-8 win model and its evaluation report (ADR-013).
   Fresh clones can predict after setup and the first API fetch. Added a
   draft prediction test, model recovery instructions and a retraining guide.

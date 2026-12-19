@@ -1028,10 +1028,10 @@ With no side specified, average both probabilities, bases and contributions
 by key ([ADR-012](DECISIONS.md#adr-012-hero-select-predictions-with-an-unknown-side)).
 Average each picked hero's signed contribution in probability units before
 choosing standout names with `explain.describe_picks`. Include individual
-contributions even if the group cancels on one side. When two visible
-matchup rates round differently but are within 0.1 percentage point,
-show their mean. For a larger disagreement or a matchup factor visible
-on only one side, show “Matchup history is uneven, so this is a rough
+contributions even if the group cancels on one side. When two available
+matchup rates differ by at most 0.1 percentage point, use their mean even
+if only one rounds to 50.0%. Keep a mean that rounds to 50.0% in `other`.
+For a larger disagreement or missing history on one side, show “Matchup history is uneven, so this is a rough
 estimate.” Keep any hidden contribution in `other`.
 Rank by absolute change, fold changes below 0.005 into `other`, and show
 `favors` with each factor. The result satisfies
@@ -1108,7 +1108,9 @@ The generated declarations are committed so tests and builds work offline.
 and fills the next empty slot after a click or a search followed by Enter.
 The first friendly slot defaults to the player's hero. Both the player and
 the side can be changed. Unknown side sends null (ADR-012).
-Team0 is Amber and Team1 is Sapphire. The winner and both lineups in
+Team0 is [Hidden King](https://deadlock.wiki/Hidden_King#Trivia) (formerly
+Amber Hand) and Team1 is [Archmother](https://deadlock.wiki/The_Archmother#Trivia)
+(formerly Sapphire Flame). The winner and both lineups in
 [match 153225095 metadata](https://api.deadlock-api.com/v1/matches/153225095/metadata)
 match the [labeled replay](https://www.replaydojo.com/deadlock/replay/e685c76a-9dfe-4fbe-b376-103adc92df29).
 The live stream's team numbers are a separate mapping for M4-3.
@@ -1116,7 +1118,9 @@ The live stream's team numbers are a separate mapping for M4-3.
 `Results.tsx` submits the completed draft to `POST /api/matchup`. It shows
 the calibrated estimate, named warnings, factors and remainder in percentage
 points, and six threats in server order. Hero IDs resolve portraits and names.
-Hero and matchup requests time out after 15 seconds and offer a retry.
+At displayed precision, 49–51% inclusive is “About even”. Text and color
+distinguish it from “Behind” and “Ahead”. If no enemy qualifies as a
+counter, a summary above the list says so. Hero and matchup requests time out after 15 seconds and offer a retry.
 Editing cancels a pending prediction. Opening the demo suspends the picker
 with React `Activity`, aborting pending requests and restarting them on
 return. Completed results and roster selections survive the switch. A

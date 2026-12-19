@@ -4,14 +4,14 @@ import { Select } from "@base-ui/react/select";
 import { useRef, useState } from "react";
 import { useHeroes } from "./api";
 import { Art } from "./art";
-import type { Draft, Hero } from "./model";
+import { sideNames, type Draft, type Hero } from "./model";
 import { Results } from "./Results";
 
 type Side = NonNullable<Draft["side"]> | "unknown";
 const sides: { value: Side; label: string }[] = [
   { value: "unknown", label: "I don't know" },
-  { value: "Team0", label: "Amber" },
-  { value: "Team1", label: "Sapphire" },
+  { value: "Team0", label: sideNames.Team0 },
+  { value: "Team1", label: sideNames.Team1 },
 ];
 
 function Choice<T extends number | string>({

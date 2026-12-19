@@ -2,7 +2,7 @@ import { Button } from "@base-ui/react/button";
 import { useEffect, useRef } from "react";
 import { useMatchup } from "./api";
 import { Art } from "./art";
-import type { Draft, Hero, Prediction } from "./model";
+import { sideNames, type Draft, type Hero, type Prediction } from "./model";
 
 const percent = (value: number) => (100 * value).toFixed(1) + "%";
 function Points({ change }: { change: number }) {
@@ -20,19 +20,17 @@ function Points({ change }: { change: number }) {
 function Forecast({ prediction }: { prediction: Prediction }) {
   const { win_probability, base_probability, factors, other, warnings, side } =
     prediction;
+  const chance = Number((100 * win_probability).toFixed(1));
+  const outlook = chance < 49 ? "Behind" : chance > 51 ? "Ahead" : "About even";
   return (
-    <section className="panel forecast">
+    <section className="panel forecast" data-outlook={outlook}>
       <h2>Win probability</h2>
       <div className="estimate">
         <strong>{percent(win_probability)}</strong>
         <span>
-          Your team
+          <b>{outlook}</b>
           <br />
-          {side === null
-            ? "Both sides averaged"
-            : side === "Team0"
-              ? "Amber"
-              : "Sapphire"}
+          {side === null ? "Both sides averaged" : sideNames[side]}
         </span>
       </div>
       <div className="odds" aria-hidden>
@@ -112,6 +110,9 @@ export function Results({
           <Forecast prediction={data} />
           <section className="panel ranking">
             <h2>Who Counters You</h2>
+            {!data.threats.some((threat) => threat.counters_you) && (
+              <p className="noCounters">No strong counters in this draft.</p>
+            )}
             <ol>
               {data.threats.map((threat, i) => {
                 const hero = byId.get(threat.hero_id);

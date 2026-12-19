@@ -146,6 +146,7 @@ test("posts the draft, shows factors, points and all threats in server order by 
   screen.getByText("−1.0 pp");
   screen.getByText("Other factors");
   screen.getByText("−0.8 pp");
+  expect(screen.queryByText(/No strong counters/)).toBeNull();
   const rows = screen.getAllByRole("listitem");
   expect(rows).toHaveLength(6);
   rows.forEach((row, i) => {
@@ -161,8 +162,8 @@ test("posts the draft, shows factors, points and all threats in server order by 
 });
 
 test.each([
-  ["Amber", "Team0"],
-  ["Sapphire", "Team1"],
+  ["Hidden King", "Team0"],
+  ["Archmother", "Team1"],
 ])(
   "choose your hero and %s, then edit without losing picks",
   async (label, side) => {
@@ -179,11 +180,32 @@ test.each([
       hero_id: ids[1],
       side,
     });
+    screen.getByText(label);
     screen.getByRole("heading", { name: "Abrams" });
     fireEvent.click(screen.getByText(/Edit roster/));
     screen.getByRole("button", { name: /slot 2, you: Remove Abrams/ });
     screen.getByText(label);
     screen.getByText("Teams ready");
+  },
+);
+
+test.each([
+  [0.48, "Behind"],
+  [0.49, "About even"],
+  [0.51, "About even"],
+  [0.52, "Ahead"],
+] as const)(
+  "shows the outlook for %s and an empty counter summary",
+  async (win_probability, outlook) => {
+    const threats = result.threats.map((t) => ({ ...t, counters_you: false }));
+    setup().mockResolvedValueOnce(
+      Response.json({ ...result, win_probability, threats }),
+    );
+    await fill();
+    view();
+    await screen.findByText(outlook);
+    screen.getByText("No strong counters in this draft.");
+    expect(screen.getAllByRole("listitem")).toHaveLength(6);
   },
 );
 
