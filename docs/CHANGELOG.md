@@ -8,6 +8,7 @@ Managed by `.github/workflows/bible-post-merge.yml` via `scripts/sync_bible.py -
 Do not edit between the markers.
 
 <!-- PR-LOG:START -->
+- #23: [M4-2: Ship the trained win model and evaluation with every clone](https://github.com/cadenbrannan2004-pixel/Soul-Ledger/pull/23), merged 2026-12-19
 - #22: [M4-6: Connect the hero picker to win predictions and ranked threats](https://github.com/cadenbrannan2004-pixel/Soul-Ledger/pull/22), merged 2026-12-19
 - #21: [M4-2: Serve win probability, top factors and enemy threats at hero select](https://github.com/cadenbrannan2004-pixel/Soul-Ledger/pull/21), merged 2026-12-19
 - #20: [M4-1: Serve health, heroes and items through a local FastAPI app](https://github.com/cadenbrannan2004-pixel/Soul-Ledger/pull/20), merged 2026-12-19
