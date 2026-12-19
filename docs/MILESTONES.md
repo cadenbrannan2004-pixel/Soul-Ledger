@@ -268,6 +268,10 @@ builds, with the delay labeled.
     Convert live factors to probability changes as M4-2 does (ADR-012).
     `explain.top_factors` returns the same `Factor` type in raw log odds.
     Test the sum against the calibrated probability before displaying points.
+    Regenerate the API types with `make web-types`. Add an offline check for
+    stale declarations to `make check` and CI when the generator can run
+    after `npm ci`. The pinned `openapi-typescript` requires TypeScript 5
+    while the app uses TypeScript 7, and CI runs Python and Node separately.
     Optional toolkit: `sse-starlette` for FastAPI `EventSourceResponse`.
 - [x] **M4-5** `ui`: React and TypeScript web app scaffold
   - Goal: a React and TypeScript app in `web/` built with Vite, with lint and

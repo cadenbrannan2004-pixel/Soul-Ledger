@@ -8,6 +8,7 @@ import {
 } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 import App from "./App";
+import { Results } from "./Results";
 import { initialRoster, heroes } from "./mock/match";
 import type { Prediction } from "./model";
 
@@ -88,6 +89,7 @@ async function choose(label: string, name: string) {
 }
 afterEach(() => {
   cleanup();
+  vi.useRealTimers();
   vi.unstubAllGlobals();
 });
 
@@ -115,6 +117,15 @@ test("selectable heroes only, keyboard search, remove and refill a slot, no dupl
   fireEvent.click(screen.getByText("Reset"));
   screen.getByText("Pick your hero");
   expect(fetch).toHaveBeenCalledTimes(1);
+});
+
+test("Enter skips a picked hero and takes the next search match", async () => {
+  setup();
+  const search = await screen.findByRole("searchbox");
+  fireEvent.click(screen.getByRole("button", { name: "Haze" }));
+  fireEvent.change(search, { target: { value: "a" } });
+  fireEvent.keyDown(search, { key: "Enter" });
+  screen.getByRole("button", { name: /slot 2: Remove Abrams/ });
 });
 
 test("posts the draft, shows factors, points and all threats in server order by hero ID", async () => {
@@ -194,6 +205,18 @@ test("no factors still shows the remainder and names each unmodeled hero", async
   screen.getByText(/picking Haze/);
 });
 
+test.each([
+  [0.0002, "+<0.1 pp", "up"],
+  [-0.0002, "−<0.1 pp", "down"],
+  [Number.EPSILON, "0.0 pp", ""],
+  [-Number.EPSILON, "0.0 pp", ""],
+] as const)("formats a tiny remainder of %s", async (other, text, color) => {
+  setup().mockResolvedValueOnce(Response.json({ ...result, other }));
+  await fill();
+  view();
+  expect((await screen.findByText(text)).className).toBe(color);
+});
+
 test("service down while loading heroes, then retry", async () => {
   const fetch = vi
     .fn()
@@ -238,6 +261,78 @@ test.each([
     expect(fetch.mock.calls[2][1]?.body).toBe(JSON.stringify(draft));
   },
 );
+
+test("a stalled hero list times out and can be retried", async () => {
+  vi.useFakeTimers();
+  const fetch = vi
+    .fn<typeof globalThis.fetch>()
+    .mockReturnValueOnce(new Promise(() => {}))
+    .mockResolvedValueOnce(Response.json(catalog));
+  vi.stubGlobal("fetch", fetch);
+  render(<App />);
+  act(() => vi.advanceTimersByTime(10_000));
+  screen.getByText("Loading heroes…");
+  act(() => vi.advanceTimersByTime(5_000));
+  expect(fetch.mock.calls[0][1]?.signal?.aborted).toBe(true);
+  screen.getByText(/too long/);
+  vi.useRealTimers();
+  fireEvent.click(screen.getByText("Retry"));
+  await screen.findByText("Pick your hero");
+});
+
+test("a timed-out matchup resolving after Retry cannot overwrite the new result", async () => {
+  let finish!: (response: Response) => void;
+  const old = new Promise<Response>((resolve) => {
+    finish = resolve;
+  });
+  const fetch = setup()
+    .mockReturnValueOnce(old)
+    .mockResolvedValueOnce(Response.json(result));
+  await fill();
+  vi.useFakeTimers();
+  view();
+  act(() => vi.advanceTimersByTime(15_000));
+  expect(fetch.mock.calls[1][1]?.signal?.aborted).toBe(true);
+  screen.getByText(/too long/);
+  vi.useRealTimers();
+  fireEvent.click(screen.getByText("Retry"));
+  await screen.findByText("51.2%");
+  expect(fetch.mock.calls[2][1]?.body).toBe(JSON.stringify(draft));
+  await act(async () =>
+    finish(Response.json({ ...result, win_probability: 0.99 })),
+  );
+  screen.getByText("51.2%");
+});
+
+test("leaving for the demo cancels a pending matchup silently", async () => {
+  const fetch = setup()
+    .mockReturnValueOnce(new Promise(() => {}))
+    .mockResolvedValueOnce(Response.json(result));
+  await fill();
+  vi.useFakeTimers();
+  view();
+  fireEvent.click(screen.getByText("Broadcast demo"));
+  expect(fetch.mock.calls[1][1]?.signal?.aborted).toBe(true);
+  act(() => vi.advanceTimersByTime(15_000));
+  vi.useRealTimers();
+  fireEvent.click(screen.getByText(/← Instant Matchup/));
+  expect(screen.queryByText(/too long/)).toBeNull();
+  await screen.findByText("51.2%");
+});
+
+test("changing drafts while results stay mounted hides the old prediction", async () => {
+  const fetch = vi
+    .fn<typeof globalThis.fetch>()
+    .mockResolvedValueOnce(Response.json(result))
+    .mockReturnValueOnce(new Promise(() => {}));
+  vi.stubGlobal("fetch", fetch);
+  const props = { heroes: catalog, onEdit: vi.fn() };
+  const { rerender } = render(<Results {...props} draft={draft} />);
+  await screen.findByText("51.2%");
+  rerender(<Results {...props} draft={{ ...draft, hero_id: ids[1] }} />);
+  screen.getByText("Calculating matchup…");
+  expect(screen.queryByText("51.2%")).toBeNull();
+});
 
 test("late response cannot replace a newer roster", async () => {
   let finish!: (response: Response) => void;

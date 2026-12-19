@@ -34,30 +34,41 @@ async function request<T>(
 type Load<T> = { data: T; error?: never } | { data?: never; error?: string };
 
 function useRequest<T>(load: (signal: AbortSignal) => Promise<T>) {
-  const [state, setState] = useState<Load<T>>({});
-  const [attempt, setAttempt] = useState(0);
+  const [state, setState] = useState<Load<T> & { load: typeof load }>();
+  const current = state?.load === load ? state : undefined;
   useEffect(() => {
+    if (current) return;
     const controller = new AbortController();
     const { signal } = controller;
+    // Allow both cold upstream requests (five seconds each) to finish.
+    const timer = setTimeout(() => {
+      controller.abort();
+      setState({
+        load,
+        error: "SoulLedger took too long to respond. Please retry.",
+      });
+    }, 15_000);
     load(signal).then(
       (data) => {
-        if (!signal.aborted) setState({ data });
+        if (!signal.aborted) setState({ load, data });
       },
       (error) => {
         if (!signal.aborted)
           setState({
+            load,
             error: error instanceof TypeError ? offline : error.message,
           });
       },
     );
-    return () => controller.abort();
-  }, [load, attempt]);
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [load, current]);
   return {
-    ...state,
-    retry() {
-      setState({});
-      setAttempt((n) => n + 1);
-    },
+    data: current?.data,
+    error: current?.error,
+    retry: () => setState(undefined),
   };
 }
 

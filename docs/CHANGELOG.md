@@ -37,8 +37,9 @@ Do not edit between the markers.
 
 - M4-6: connected Instant Matchup to the local service. Pick twelve heroes
   by portrait or keyboard, choose your hero and optionally your side, then
-  see draft win probability, factors, warnings and ranked threats. Retries
-  keep the roster. Close matchup rates now use their mean when rounding
+  see draft win probability, factors, warnings and ranked threats. Stalled
+  requests offer a retry after 15 seconds and keep the roster. The picker
+  respects reduced motion. Close matchup rates now use their mean when rounding
   differs. The simulated broadcast has a separate entry point. M4-14 tracks
   the live match finder.
 - M4-2: moved the local routes under `/api` and added `POST /api/matchup`

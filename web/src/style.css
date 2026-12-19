@@ -83,10 +83,17 @@ input {
 }
 button {
   cursor: pointer;
-  transition:
-    background 0.16s,
-    border-color 0.16s,
-    transform 0.16s;
+}
+@media (prefers-reduced-motion: no-preference) {
+  button {
+    transition:
+      background 0.16s,
+      border-color 0.16s,
+      transform 0.16s;
+  }
+  .portrait:enabled:hover {
+    transform: translateY(-2px);
+  }
 }
 button:enabled:hover {
   border-color: var(--gold);
@@ -643,10 +650,6 @@ button:disabled {
 }
 .portrait {
   height: clamp(90px, calc((90vh - 333px) / 4), 130px);
-}
-.portrait:enabled:hover {
-  transform: translateY(-2px);
-  border-color: var(--gold);
 }
 .portrait[data-taken] img {
   opacity: 0.33;

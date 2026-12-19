@@ -6,12 +6,13 @@ import type { Draft, Hero, Prediction } from "./model";
 
 const percent = (value: number) => (100 * value).toFixed(1) + "%";
 function Points({ change }: { change: number }) {
+  // Subtracting the displayed factors from the prediction can leave roundoff.
+  if (Math.abs(change) < 1e-12) return <strong>0.0 pp</strong>;
   const magnitude = Math.abs(100 * change);
-  const sign = change > 0 ? "+" : change < 0 ? "−" : "";
   return (
-    <strong className={change > 0 ? "up" : change < 0 ? "down" : ""}>
-      {sign}
-      {magnitude > 0 && magnitude < 0.05 ? "<0.1" : magnitude.toFixed(1)} pp
+    <strong className={change > 0 ? "up" : "down"}>
+      {change > 0 ? "+" : "−"}
+      {magnitude < 0.05 ? "<0.1" : magnitude.toFixed(1)} pp
     </strong>
   );
 }

@@ -1094,8 +1094,11 @@ The live stream's team numbers are a separate mapping for M4-3.
 `Results.tsx` submits the completed draft to `POST /api/matchup`. It shows
 the calibrated estimate, named warnings, factors and remainder in percentage
 points, and six threats in server order. Hero IDs resolve portraits and names.
-Editing unmounts the results and aborts that request. The roster stays in
-`Setup` for edits and retries. A late response cannot overwrite a newer draft.
+Hero and matchup requests time out after 15 seconds and offer a retry.
+Editing cancels a pending prediction. Opening the demo suspends the picker
+with React `Activity`, aborting pending requests and restarting them on
+return. Completed results and roster selections survive the switch. A
+late response cannot overwrite a retry or a newer draft.
 
 Only **Broadcast demo** uses `mock/match.ts` and `Panels.tsx` for the simulated
 scoreboard, clock, trend, alerts, purchases and builds. The demo remains

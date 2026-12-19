@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { Activity, useState } from "react";
 import { Button } from "@base-ui/react/button";
 import { Tooltip } from "@base-ui/react/tooltip";
 import { Setup } from "./Setup";
@@ -59,9 +59,9 @@ export default function App() {
           </Button>
         </div>
       </header>
-      <div hidden={demo}>
+      <Activity mode={demo ? "hidden" : "visible"}>
         <Setup />
-      </div>
+      </Activity>
       {demo && <Demo />}
     </Tooltip.Provider>
   );
