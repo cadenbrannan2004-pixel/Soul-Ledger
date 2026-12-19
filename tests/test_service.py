@@ -680,3 +680,16 @@ def test_reject_boolean_in_pair_stats(upstream, catalog, roster):
         response = client.post("/api/matchup", json=roster)
     assert response.status_code == 503
     assert "Matchup data unavailable" in response.json()["detail"]
+
+
+def test_unknown_side_averages_nearly_identical_matchup_rates(
+    upstream, catalog, roster, contributions
+):
+    counters = catalog["/v1/analytics/hero-counter-stats"]
+    counters[0]["wins"] = 446  # 47.3% including (1, 8).
+    counters[1]["wins"] = 553  # 47.35% including (7, 2), displayed as 47.4%.
+    contributions({"counter_rate": 0.4}, {"counter_rate": -0.2})
+    with TestClient(service.app) as client:
+        body = client.post("/api/matchup", json=roster).json()
+    (factor,) = body["factors"]
+    assert factor["text"] == "Your heroes average a 47.3% win rate in these matchups."

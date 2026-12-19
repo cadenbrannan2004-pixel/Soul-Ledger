@@ -1,9 +1,9 @@
-export interface Hero {
-  id: number;
-  name: string;
-  icon_url: string | null;
-  image_url: string | null;
-}
+import type { components } from "./schema";
+
+export type Hero = components["schemas"]["Hero"];
+export type Draft = components["schemas"]["MatchupRequest"];
+export type Prediction = components["schemas"]["MatchupResponse"];
+
 export interface Item {
   id: number;
   name: string;

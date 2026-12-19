@@ -7,7 +7,6 @@ import {
 } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 import { Tooltip } from "@base-ui/react/tooltip";
-import App from "./App";
 import { Builds, Probability, Purchases, Scoreboard, Threats } from "./Panels";
 import { mockMatch } from "./mock/match";
 import { cost } from "./art";
@@ -61,37 +60,6 @@ test("copy the selected build ID", async () => {
   await screen.findByText("Copied");
   expect(writeText).toHaveBeenCalledWith("281643");
 });
-test("replace a hero and open the selected matchup", async () => {
-  render(<App />);
-  fireEvent.click(screen.getByRole("button", { name: "Change Haze" }));
-  const picker = within(await screen.findByRole("dialog"));
-  expect(picker.queryByText("Abrams")).toBeNull();
-  fireEvent.click(picker.getByText("Pocket"));
-  fireEvent.click(await screen.findByRole("button", { name: "View matchup" }));
-  await screen.findByText("Instant Matchup · Pocket");
-  screen.getByText("Scoreboard");
-});
-test("match finder opens a simulated delayed broadcast", async () => {
-  render(<App />);
-  fireEvent.click(screen.getByRole("tab", { name: "Live match" }));
-  fireEvent.change(await screen.findByLabelText("Match ID"), {
-    target: { value: "155778804" },
-  });
-  fireEvent.click(screen.getByText(/Load match/));
-  await screen.findByText(/Match #155778804/);
-  screen.getByText("~35 s behind");
-});
-test("the chosen friendly hero becomes the player perspective", async () => {
-  render(<App />);
-  const trigger = screen.getByRole("combobox");
-  fireEvent.keyDown(trigger, { key: "ArrowDown" });
-  const option = await screen.findByRole("option", { name: "Abrams" });
-  fireEvent.pointerDown(option, { pointerType: "mouse" });
-  fireEvent.click(option);
-  fireEvent.click(screen.getByText("View matchup"));
-  await screen.findByText("Instant Matchup · Abrams");
-});
-
 test("CS per minute starts at zero for both teams", () => {
   render(
     <Tooltip.Provider>

@@ -695,8 +695,8 @@ describes the prediction without claiming cause and effect. At draft only
 picks and historical rates can appear. Move missing groups, time and sample
 freshness, ties at the displayed precision, and groups below 0.02 in absolute
 raw log odds into `other`, along with any groups outside the top `limit`.
-M4-8 must show `favors` beside the text and handle an empty list. The web
-panel stays on mock data until M4.
+M4-6 shows `favors` beside each factor and handles an empty list at draft.
+M4-8 will extend that behavior to live predictions.
 
 The check used 1,000 M2-8 test matches sampled evenly by match ID at draft
 and minutes 1, 2, 5, 15 and 30 where available. Both perspectives on 5,779
@@ -979,7 +979,7 @@ Both lists preserve IDs that can appear in matches even when the hero or
 item is unavailable today. The existing `Hero` and `Item` dataclasses define
 the response schemas in `/openapi.json`. If any table has no usable copy,
 the service logs the cause and both lists return HTTP 503 with a `detail` message.
-Restart to retry. The web demo continues to use its fixture catalog until M4-6.
+Restart to retry. Instant Matchup uses the service catalog from M4-6 onward.
 
 ### Hero-select predictions (M4-2)
 
@@ -1006,10 +1006,11 @@ With no side specified, average both probabilities, bases and contributions
 by key ([ADR-012](DECISIONS.md#adr-012-hero-select-predictions-with-an-unknown-side)).
 Average each picked hero's signed contribution in probability units before
 choosing standout names with `explain.describe_picks`. Include individual
-contributions even if the group cancels on one side. If only one side
-shows a matchup factor or the displayed rates differ, show “Matchup
-history is uneven, so this is a rough estimate.” Keep any hidden
-contribution in `other`.
+contributions even if the group cancels on one side. When two visible
+matchup rates round differently but are within 0.1 percentage point,
+show their mean. For a larger disagreement or a matchup factor visible
+on only one side, show “Matchup history is uneven, so this is a rough
+estimate.” Keep any hidden contribution in `other`.
 Rank by absolute change, fold changes below 0.005 into `other`, and show
 `favors` with each factor. The result satisfies
 `base_probability + sum(f.contribution for f in factors) + other = win_probability`.
@@ -1073,14 +1074,35 @@ build run under `make check` and in the PR Checker's web job.
 `web/src/mock/assets.json` with selectable heroes and shop items. The catalog stores
 CDN URLs. A local SVG covers missing artwork. No asset refresh is needed for tests.
 
-`Setup.tsx` accepts a six-per-side roster or a match ID. Both paths use the same
-simulated mid-game snapshot in `mock/match.ts`. The chosen hero and roster determine
-the displayed players, while stats and recommendations are fixtures. Lane opponents
-are paired by row. The ID labels the preview and triggers no live request.
-`App.tsx` passes data shaped by `model.ts` into the scoreboard, forecast, threats,
-purchases and builds in `Panels.tsx`. M4 will replace the fixture source with
-`soulledger.service.app`, including actual draft and broadcast timing. Post-Match (M5)
-and Playground (M6) will share the client. The desktop wrapper can load the same build.
+### Instant Matchup (M4-6)
+
+Vite proxies `/api` to `http://127.0.0.1:8000`. The browser uses same-origin
+fetch calls in `api.ts`. Run `make web-types` after changing API models to
+regenerate `web/src/schema.d.ts` from the FastAPI schema with the pinned
+`openapi-typescript` CLI. Generation uses no model file or running service.
+The generated declarations are committed so tests and builds work offline.
+
+`Setup.tsx` filters `GET /api/heroes` by `selectable`, disables assigned heroes
+and fills the next empty slot after a click or a search followed by Enter.
+The first friendly slot defaults to the player's hero. Both the player and
+the side can be changed. Unknown side sends null (ADR-012).
+Team0 is Amber and Team1 is Sapphire. The winner and both lineups in
+[match 153225095 metadata](https://api.deadlock-api.com/v1/matches/153225095/metadata)
+match the [labeled replay](https://www.replaydojo.com/deadlock/replay/e685c76a-9dfe-4fbe-b376-103adc92df29).
+The live stream's team numbers are a separate mapping for M4-3.
+
+`Results.tsx` submits the completed draft to `POST /api/matchup`. It shows
+the calibrated estimate, named warnings, factors and remainder in percentage
+points, and six threats in server order. Hero IDs resolve portraits and names.
+Hero and matchup requests time out after 15 seconds and offer a retry.
+Editing cancels a pending prediction. Opening the demo suspends the picker
+with React `Activity`, aborting pending requests and restarting them on
+return. Completed results and roster selections survive the switch. A
+late response cannot overwrite a retry or a newer draft.
+
+Only **Broadcast demo** uses `mock/match.ts` and `Panels.tsx` for the simulated
+scoreboard, clock, trend, alerts, purchases and builds. The demo remains
+available without the service. M4-14 will add a real live match finder.
 
 ### Other folders
 

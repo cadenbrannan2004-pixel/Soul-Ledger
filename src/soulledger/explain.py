@@ -119,13 +119,17 @@ def _combat(values: list[float], side: int) -> str | None:
     return None
 
 
+def describe_matchup(rate: float) -> str:
+    return f"Your heroes average a {rate:.1%} win rate in these matchups."
+
+
 def _describe(key: str, values: list[float], side: int) -> str | None:
     if key == "matchups":
         # Suppress ties at the precision the player sees.
         if f"{values[0]:.1%}" == "50.0%":
             return None
         rate = values[0] if side == 0 else 1 - values[0]
-        return f"Your heroes average a {rate:.1%} win rate in these matchups."
+        return describe_matchup(rate)
     if key == "combat":
         return _combat(values, side)
     own, enemy = values[side], values[1 - side]
