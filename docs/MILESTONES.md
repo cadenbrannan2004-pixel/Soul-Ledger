@@ -184,19 +184,31 @@ What to buy now and which community build to follow, against this enemy roster.
 Exit criteria: for any state, the engine returns ranked affordable items with reasons and
 `+Win%`, and a ranked list of community builds with Build IDs.
 
-- [ ] **M3-1** `ml`: Item reason tags
+- [x] **M3-1** `ml`: Item reason tags
   - Goal: tag each item with what it counters (anti-heal, silence or curse, spirit resist,
     bullet resist, and so on) from asset data, with manual overrides kept in one file.
   - Done when: every shop item has tags or is listed as untagged, with a test.
+  - Notes: [Full shop table](ITEM_TAGS.md) and [patch audit](ARCHITECTURE.md#reviewing-a-patch).
+    [ADR-014](DECISIONS.md#adr-014-use-buyer-facing-counter-tags-from-item-tooltips)
+    defines which effects qualify. Heroic Aura and Celestial Blessing need
+    confirmation of buyer protection. Leech's description mentions resisting
+    anti-heal, but its tooltip does not. All three stay untagged.
 - [ ] **M3-2** `ml`: Next-item `+Win%` recommender
   - Goal: for each affordable candidate item, the modeled win probability change of adding it
     to the current snapshot; returns slot, soul cost, reason tags and `+Win%`.
   - Done when: tests check affordability, ownership and slot rules, and ordering by `+Win%`.
   - Notes: Expose item WPA `min_bought_at_s`, `max_bought_at_s` and `bucket` parameters
-    for game-time `+Win%`.
+    for game-time `+Win%`. Use `recommender.shop_reasons(assets)` by ID.
+    An empty tuple is valid. Exclude tier 5 placeholder prices from affordability.
 - [ ] **M3-3** `ml`: Counter-item plan for 0:00 Instant Matchup Mode
   - Goal: a short buy order against the enemy roster at draft time, before any live data.
   - Done when: a fixture roster returns a plan with reasons, under a test.
+  - Notes: Match M3-1 tags to enemy traits. Check trigger, magnitude and
+    activation before treating a conditional effect as reliable protection.
+    Keep all modes for a given tag. Exclude tier 5 items from the buy plan
+    even when tagged. Their 9999 price is a placeholder. Fury Trance
+    silences the buyer and disables stamina use and regeneration, so its
+    active spirit resist suits few heroes.
 - [ ] **M3-4** `ml`: Community build ranker against the enemy roster
   - Goal: score builds from `/v1/builds` and `/v1/analytics/hero-build-stats` for your hero by win rate,
     popularity and fit against the enemy roster's threat tags; return the in-game Build ID,
@@ -204,6 +216,8 @@ Exit criteria: for any state, the engine returns ranked affordable items with re
   - Done when: tests on recorded builds check the ranking and that Build IDs pass through.
   - Notes: `Build.ability_order` mixes unlock and point-spend events. Keep
     `(ability_id, currency_type)` pairs to distinguish them.
+    Join build item IDs to M3-1 reasons. Allow legacy IDs with no current
+    shop entry and avoid counting the same item tag twice.
 
 ## Milestone 4: Section 1 MVP — Live In-Game Companion Web App
 
@@ -330,6 +344,8 @@ builds, with the delay labeled.
 - [ ] **M4-10** `ui`: Counter-item and next-item panel
   - Goal: recommended items with slot, soul cost, reason tag and `+Win%`.
   - Done when: a component test renders a recorded recommendation.
+  - Notes: Show the reason label and distinguish activated or triggered
+    effects, including items with both. Allow an item without a counter tag.
 - [ ] **M4-11** `ui`: Community build panel with Build ID
   - Goal: the best-fitting builds with in-game Build ID (copyable), fit score and rationale,
     ability order and item path.
@@ -347,6 +363,8 @@ builds, with the delay labeled.
   - Done when: an endpoint test on a fixture roster checks the plan, reasons
     and ranked builds with Build IDs in the same response as the prediction.
   - Notes: depends on M3-3 and M3-4. Supplies M4-10 and M4-11.
+    Include relevant M3-1 tags and activation modes with recommendations.
+    The M3-1 change keeps `/api/items` unchanged.
 - [ ] **M4-14** `ui`: Live match finder
   - Goal: choose an active match or enter a match ID to open the live view.
   - Done when: component tests cover both paths and an unavailable match.

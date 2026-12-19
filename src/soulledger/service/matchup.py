@@ -124,8 +124,11 @@ def _combine(
             len(group) != len(results) or any(label != text for _, label in group)
         ):
             # One display increment can be a rounding difference.
-            if len(group) == 2 and abs(rates[0] - rates[1]) <= 0.001 + 1e-12:
-                text = explain.describe_matchup(fmean(rates))
+            if len(rates) == 2 and abs(rates[0] - rates[1]) <= 0.001 + 1e-12:
+                mean = fmean(rates)
+                if f"{mean:.1%}" == "50.0%":
+                    continue  # Keep a rounded tie in the remainder.
+                text = explain.describe_matchup(mean)
             else:
                 text = "Matchup history is uneven, so this is a rough estimate."
         favors = "your team" if amount > 0 else "enemy team"

@@ -37,6 +37,10 @@ Do not edit between the markers.
 
 ### Milestone 4: Live In-Game Companion Web App
 
+- Hero select uses Hidden King and Archmother, labels the draft outlook
+  and calls out drafts without strong counters. A rounded tie on one
+  side no longer triggers an uneven-history warning for nearly equal rates.
+
 - Bundled the calibrated M2-8 win model and its evaluation report (ADR-013).
   Fresh clones can predict after setup and the first API fetch. Added a
   draft prediction test, model recovery instructions and a retraining guide.
@@ -59,6 +63,14 @@ Do not edit between the markers.
   on demand and keeps the last good copy on outages or invalid responses.
   Documented how to handle replayed states and preserve
   spike alerts across reconnects.
+
+### Milestone 3: Counter-Item & Community Build Recommender
+
+- M3-1: added fifteen buyer-facing counter tags from shop tooltips. The
+  [full shop table](ITEM_TAGS.md) lists 85 tagged items and 88 untagged
+  items. It preserves each activation mode. The patch audit reports
+  catalog changes and inactive overrides. Tests use a
+  recorded shop and run offline.
 
 ### Milestone 2: Win Probability, Threat & Explainability Engine
 

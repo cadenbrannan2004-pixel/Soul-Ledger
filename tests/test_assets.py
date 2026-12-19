@@ -198,3 +198,19 @@ def test_hero_selection(client, responses):
         "Violet",
     ]
     assert [hero.name for hero in heroes.values() if hero.selectable] == ["Violet"]
+
+
+def test_failed_item_refresh_discards_partial_effects(client, responses):
+    path = "/v1/assets/items"
+    cached = load_assets(client)
+    responses[path] = [
+        dict(
+            UPGRADE,
+            id=900,
+            tooltip_sections=[{"section_attributes": [{"loc_string": "New effect"}]}],
+        ),
+        dict(UPGRADE, cost="invalid"),
+    ]
+    fallback = load_assets(client, force_refresh=True, stale_if_error=True)
+    assert fallback.items.by_id == cached.items.by_id
+    assert fallback.item_effects == cached.item_effects

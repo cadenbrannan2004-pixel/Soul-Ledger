@@ -693,3 +693,18 @@ def test_unknown_side_averages_nearly_identical_matchup_rates(
         body = client.post("/api/matchup", json=roster).json()
     (factor,) = body["factors"]
     assert factor["text"] == "Your heroes average a 47.3% win rate in these matchups."
+
+
+def test_rounded_matchup_tie_on_one_side_stays_in_remainder(
+    upstream, catalog, roster, contributions
+):
+    counters = catalog["/v1/analytics/hero-counter-stats"]
+    counters[0]["wins"] = 502  # 50.1% against 50.0% on the other side.
+    counters[1]["wins"] = 500
+    contributions({"counter_rate": 0.4}, {"counter_rate": -0.2})
+    with TestClient(service.app) as client:
+        body = client.post("/api/matchup", json=roster).json()
+    assert body["factors"] == []
+    assert body["other"] == pytest.approx(
+        body["win_probability"] - body["base_probability"]
+    )

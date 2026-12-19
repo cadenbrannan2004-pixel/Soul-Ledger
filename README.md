@@ -44,7 +44,7 @@ for game assets and matchup history.
    or type in **Search** and press Enter for the first available match.
    Select an empty slot to fill it next, or a filled slot to replace that hero.
 2. Check **Your hero** and **Your side**. Leave **I don't know** selected to
-   average Amber and Sapphire predictions.
+   average Hidden King and Archmother predictions.
 3. Choose **View matchup** for your team's win probability, the factors behind
    it and the six threats to your hero. **Edit roster** and **Retry** keep your picks.
 

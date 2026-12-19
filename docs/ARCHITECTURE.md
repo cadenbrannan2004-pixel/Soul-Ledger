@@ -95,8 +95,8 @@ selection and the hero is not disabled.
 
 The items endpoint also contains abilities and hero weapons. The items table keeps all
 `upgrade` rows with their original unsigned live `vecUpgrades` ids, including 77 legacy
-rows with `shopable=False` in the verified response. M3-1 and M3-2 must filter on
-`item.shopable` before recommending purchases.
+rows with `shopable=False` in the verified response. M3-1 filters on `item.shopable`.
+M3-2 must also check availability before recommending purchases.
 Tier 5 costs of 9999 are API placeholders. M2 and M3 must handle them separately in cost sums and comparisons.
 When names collide, prefer a shop item and retain both ids. Hero portraits and small
 icons are separate. Item images prefer shop art and fall back to the generic image.
@@ -973,6 +973,89 @@ little support for predicting a jump in short-term kill risk. The comparison
 can reuse controls, omits assists and does not account for hero roles or
 proximity. No API or UI integration is included in M2-7.
 
+## Item reason tags (M3-1)
+
+[All 173 shop items and their tags](ITEM_TAGS.md) ·
+[Decision and scope](DECISIONS.md#adr-014-use-buyer-facing-counter-tags-from-item-tooltips)
+
+On 2026-12-19, [the items endpoint](https://api.deadlock-api.com/v1/assets/items)
+returned 782 entries. Of 250 upgrades, 173 were shopable, including 17
+tier 5 items with a placeholder cost of 9999. All 173 had properties and
+tooltip sections. Only 151 had separate descriptions. Descriptions can
+omit effects, including Decay's healing penalty and Silencer's first passive.
+
+`load_assets` keeps the displayed blocks in `GameAssets.item_effects`
+alongside the existing `Item` table. Each block keeps its mode, cleaned
+English text and the values referenced by `properties`,
+`important_properties` and `elevated_properties`. Some status markers only
+exist in those lists. Ignore undisplayed stats, including Refresher's
+[obsolete resist bonuses](https://deadlock.wiki/Refresher#Update_history).
+An item can mix innate bonuses, passive triggers and an active cast.
+The 20 blocks missing a section type were on passive items.
+
+`recommender.shop_reasons(assets)` maps every shop ID to a tuple of
+`Reason` values or an empty tuple. Each reason includes a `Tag` with a
+short display label, mode, evidence and override flag. Keep one reason per
+(tag, mode), ordered by label and then innate, passive and active. Count
+each item once per tag in the summary. For example, Metal Skin grants
+12% innate bullet resistance and temporary immunity on activation.
+A ranker needs both the trigger and the specific effect to assess fit.
+
+Each cache parse builds the item table and its effects together. If a
+refresh fails halfway, the fallback starts over from the last valid
+response. Neither partial items nor their effects survive.
+
+| Counter | Evidence and coverage |
+|---|---|
+| Anti-heal | Negative incoming healing or regeneration penalty on an enemy, or an explicit block on enemy healing. Ignore self penalties and healing bonuses. |
+| Silence or curse | Enemy silence marker (`StatusEffectEMP`). Includes Cursed Relic. Silence alone does not guarantee a channel interrupt. |
+| Disarm | Enemy disarm marker (`StatusEffectDisarmed`) against weapon attacks. |
+| Mobility lock | Explicit lock on movement skills, items or stamina use. Ordinary slows and stamina drain do not qualify. |
+| Bullet defense | Positive buyer resistance, bullet evasion while sliding, deflection, immunity or retaliation. Return Fire's active shoots back. Only its innate stat reduces incoming damage. Exclude NPC armor and enemy shred. Bullet Resist Shredder qualifies for its separate +9% innate resist. |
+| Spirit and melee resist | Positive, displayed buyer gains for the corresponding damage type, including the buyer's share of a resistance steal. |
+| CC immunity | Temporary immunity to crowd control from Unstoppable or a comparable effect. A single cleanse does not confer ongoing immunity. |
+| Ability defense | Spell parry, temporary invulnerability or reduction of a large spirit hit. Spellbreaker mitigates a hit without avoiding it. |
+| Enemy damage reduction | Lower enemy fire rate, Spirit Power, outgoing spirit damage or overall damage. Require evidence that the enemy suffers the penalty. Cursed Relic and Golden Goose Egg penalize the buyer. |
+| Anti-air | An enhanced stun against airborne targets or an explicit pull to the ground. Increased gravity by itself stays under mobility lock. |
+| Slow resist | Positive slow resistance or immunity during flight. |
+| Debuff resist | Positive status resistance against negative effects. |
+| Cleanse | Explicit removal of negative effects. Check the trigger and exclusions before relying on it against a particular disable. |
+| Barrier | Positive combat barrier against burst damage. Allow friendly-target buffs that explicitly permit self-casting. |
+
+The [two ID-based overrides](ITEM_TAGS.md#overrides) cover
+[Shadow Strike](https://deadlock.wiki/Shadow_Strike) and
+[Vortex Web](https://deadlock.wiki/Vortex_Web). Each also requires its
+mechanic in the text. The [Slowing Hex](https://deadlock.wiki/Slowing_Hex)
+effect blocks movement abilities and items. It leaves stamina available.
+[Heroic Aura](https://deadlock.wiki/Heroic_Aura) describes nearby friendly
+units for its passive. [Celestial Blessing](https://deadlock.wiki/Celestial_Blessing)
+describes allies. Both remain untagged pending confirmation that the
+buyer receives the protection. Leech's description mentions resistance to
+healing reduction, but its displayed tooltip lacks that effect, so it stays
+untagged. Fury Trance grants spirit resistance while silencing the buyer
+and disabling stamina usage and regeneration. This tradeoff limits its use.
+
+[Focus Lens](https://deadlock.wiki/Focus_Lens) displays −30 enemy Spirit
+Power among its targeted stats even though the prose focuses on silence.
+[Spirit Snatch](https://deadlock.wiki/Spirit_Snatch) explicitly steals Spirit
+Power on melee hits. Both reduce enemy output. Generic stuns, ordinary
+healing and damage bonuses remain outside this vocabulary.
+
+### Reviewing a patch
+
+Run `.venv/bin/python scripts/audit_item_tags.py` to fetch current shop
+evidence without touching the service cache. It reports added, removed
+and changed IDs, including value and tooltip changes that leave the tags
+unchanged. Missing optional properties or tooltip sections leave less
+evidence to tag. The audit and generated table warn when an override's
+item disappears or its cue stops matching. Review those effects and
+the overrides in `recommender.py`.
+Run again with `--refresh` to update the trimmed recording and table.
+Inspect both diffs, adjust rule tests, then run `make check`. Only the
+explicit audit contacts the live API. CI compares the generated table
+with the committed recording offline. The service uses its own asset
+snapshot, so new items can qualify immediately or return no reasons.
+
 ## Local API (M4-1, M4-2)
 
 [Run the FastAPI service](../README.md#run-the-local-api) on `127.0.0.1:8000`.
@@ -1028,10 +1111,10 @@ With no side specified, average both probabilities, bases and contributions
 by key ([ADR-012](DECISIONS.md#adr-012-hero-select-predictions-with-an-unknown-side)).
 Average each picked hero's signed contribution in probability units before
 choosing standout names with `explain.describe_picks`. Include individual
-contributions even if the group cancels on one side. When two visible
-matchup rates round differently but are within 0.1 percentage point,
-show their mean. For a larger disagreement or a matchup factor visible
-on only one side, show “Matchup history is uneven, so this is a rough
+contributions even if the group cancels on one side. When two available
+matchup rates differ by at most 0.1 percentage point, use their mean even
+if only one rounds to 50.0%. Keep a mean that rounds to 50.0% in `other`.
+For a larger disagreement or missing history on one side, show “Matchup history is uneven, so this is a rough
 estimate.” Keep any hidden contribution in `other`.
 Rank by absolute change, fold changes below 0.005 into `other`, and show
 `favors` with each factor. The result satisfies
@@ -1079,7 +1162,7 @@ the last known state.
 | `explain.py` | Implemented (M2-5) | Grouped TreeSHAP factors for either team. |
 | `threats.py` | Implemented (M2-6) | Six enemies ranked for one hero, with score components, counter tags and reasons. |
 | `spikes.py` | Implemented (M2-7) | Item completions and soul lead crossings for the top threat and tagged counters. |
-| `recommender.py` | Stub (M3) | Counter-item recommender (`+Win%` per candidate item, reason tags) and community build ranker. |
+| `recommender.py` | Implemented (M3-1) | Item reason tags. Purchase plans, win estimates and build ranking remain open. |
 | `service/app.py` | Implemented (M4-1, M4-2) | Local FastAPI service for health, heroes, items and matchups. |
 | `service/matchup.py` | Implemented (M4-2) | Draft validation, calibrated factors and ranked threats for the selected hero. |
 | `service/live.py` | Stub (M4) | Live adapter: polls active matches, reads the SSE stream, keeps the match state current. |
@@ -1108,7 +1191,9 @@ The generated declarations are committed so tests and builds work offline.
 and fills the next empty slot after a click or a search followed by Enter.
 The first friendly slot defaults to the player's hero. Both the player and
 the side can be changed. Unknown side sends null (ADR-012).
-Team0 is Amber and Team1 is Sapphire. The winner and both lineups in
+Team0 is [Hidden King](https://deadlock.wiki/Hidden_King#Trivia) (formerly
+Amber Hand) and Team1 is [Archmother](https://deadlock.wiki/The_Archmother#Trivia)
+(formerly Sapphire Flame). The winner and both lineups in
 [match 153225095 metadata](https://api.deadlock-api.com/v1/matches/153225095/metadata)
 match the [labeled replay](https://www.replaydojo.com/deadlock/replay/e685c76a-9dfe-4fbe-b376-103adc92df29).
 The live stream's team numbers are a separate mapping for M4-3.
@@ -1116,7 +1201,9 @@ The live stream's team numbers are a separate mapping for M4-3.
 `Results.tsx` submits the completed draft to `POST /api/matchup`. It shows
 the calibrated estimate, named warnings, factors and remainder in percentage
 points, and six threats in server order. Hero IDs resolve portraits and names.
-Hero and matchup requests time out after 15 seconds and offer a retry.
+At displayed precision, 49–51% inclusive is “About even”. Text and color
+distinguish it from “Behind” and “Ahead”. If no enemy qualifies as a
+counter, a summary above the list says so. Hero and matchup requests time out after 15 seconds and offer a retry.
 Editing cancels a pending prediction. Opening the demo suspends the picker
 with React `Activity`, aborting pending requests and restarting them on
 return. Completed results and roster selections survive the switch. A

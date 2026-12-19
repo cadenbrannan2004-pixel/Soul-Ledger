@@ -1,0 +1,204 @@
+"""Compare current shop evidence with the offline review, or refresh both files."""
+
+import argparse
+import json
+from collections import Counter, defaultdict
+from pathlib import Path
+
+from soulledger.api import DeadlockAPIClient
+from soulledger.assets import item_effects, tooltip_text
+from soulledger.recommender import OVERRIDES, Tag, item_reasons
+
+ROOT = Path(__file__).resolve().parents[1]
+FIXTURE = ROOT / "tests/fixtures/shop-items.json"
+REPORT = ROOT / "docs/ITEM_TAGS.md"
+
+
+def _objects(value):
+    if isinstance(value, list):
+        yield from (entry for entry in value if isinstance(entry, dict))
+
+
+def recording(rows: list[dict]) -> list[dict]:
+    """Keep tooltip references and numeric values, dropping icons and inline SVG."""
+    result = []
+    for row in rows:
+        if row.get("type") != "upgrade" or row.get("shopable") is not True:
+            continue
+        if type(row.get("id")) is not int or not isinstance(row.get("name"), str):
+            raise ValueError("Expected shop item ID and name")
+        item = {
+            key: row[key]
+            for key in (
+                "id",
+                "name",
+                "shopable",
+                "type",
+                "item_slot_type",
+                "item_tier",
+                "cost",
+                "activation",
+            )
+            if key in row
+        }
+        properties = row.get("properties")
+        if not isinstance(properties, dict):
+            properties = {}
+        item["properties"] = {
+            key: {"value": prop["value"]}
+            for key, prop in sorted(properties.items())
+            if isinstance(prop, dict) and prop.get("value") is not None
+        }
+        sections = []
+        for section in _objects(row.get("tooltip_sections")):
+            blocks = []
+            for block in _objects(section.get("section_attributes")):
+                fields = {
+                    key: block[key]
+                    for key in (
+                        "properties",
+                        "important_properties",
+                        "elevated_properties",
+                    )
+                    if block.get(key)
+                }
+                if text := tooltip_text(block.get("loc_string")):
+                    fields["loc_string"] = text
+                blocks.append(fields)
+            sections.append(
+                {
+                    "section_type": section.get("section_type"),
+                    "section_attributes": blocks,
+                }
+            )
+        item["tooltip_sections"] = sections
+        result.append(item)
+    if not result or len({r["id"] for r in result}) != len(result):
+        raise ValueError("Expected a nonempty shop with distinct item IDs")
+    return sorted(result, key=lambda r: r["name"].casefold())
+
+
+def changes(old: list[dict], new: list[dict]) -> list[str]:
+    before = {r["id"]: r for r in old}
+    after = {r["id"]: r for r in new}
+    differences = []
+    for key in sorted(before.keys() | after.keys()):
+        if key not in before:
+            differences.append(f"Added {after[key]['name']} ({key})")
+        elif key not in after:
+            differences.append(f"Removed {before[key]['name']} ({key})")
+        elif before[key] != after[key]:
+            differences.append(f"Changed {after[key]['name']} ({key})")
+    return differences
+
+
+def inactive_overrides(rows: list[dict]) -> dict[int, str]:
+    """Flag retired items and overrides that no longer match the displayed mechanic."""
+    by_id = {row["id"]: row for row in rows}
+    warnings = {}
+    for key, override in OVERRIDES.items():
+        row = by_id.get(key)
+        if row is None:
+            issue = "item missing from the shop"
+        else:
+            applied = {
+                r.tag for r in item_reasons(key, item_effects(row)) if r.is_override
+            }
+            if applied == set(override.tags):
+                continue
+            issue = "tooltip cue no longer matches"
+        warnings[key] = f"Inactive override for {override.name} ({key}) — {issue}."
+    return warnings
+
+
+def report(rows: list[dict]) -> str:
+    counts = Counter()
+    manual = 0
+    tagged = 0
+    inactive = inactive_overrides(rows)
+    table = ["| Item | Tier | Counter tags |", "|---|---:|---|"]
+    for row in rows:
+        reasons = item_reasons(row["id"], item_effects(row))
+        tagged += bool(reasons)
+        modes = defaultdict(list)
+        overridden = set()
+        for reason in reasons:
+            modes[reason.tag].append(reason.mode)
+            if reason.is_override:
+                overridden.add(reason.tag)
+        counts.update(modes.keys())
+        manual += len(overridden)
+        labels = [
+            f"{tag} ({' + '.join(values)})" + ("*" if tag in overridden else "")
+            for tag, values in modes.items()
+        ]
+        tags = ", ".join(labels) or "Untagged"
+        table.append(f"| {row['name']} | {row.get('item_tier', '?')} | {tags} |")
+    lines = [
+        "# Shop item counter tags",
+        "",
+        f"Of {len(rows)} shop upgrades, {tagged} have a counter tag and {len(rows) - tagged} are untagged. "
+        f"Rules supply {counts.total() - manual} item–tag pairs and overrides supply {manual}.",
+        "",
+        "Innate bonuses come with the item. Passive effects may need a trigger.",
+        "Active effects require using the item. Each item counts once per tag,",
+        "even when several modes appear together. Metal Skin, for example, has",
+        "innate bullet resistance and active bullet immunity. An asterisk marks",
+        "an override. Tier 5 prices are placeholders. Untagged items may still",
+        "be useful outside these [counter rules](ARCHITECTURE.md#item-reason-tags-m3-1).",
+        "",
+        "| Tag | Items |",
+        "|---|---:|",
+        *(f"| {tag} | {counts[tag]} |" for tag in sorted(Tag)),
+        "",
+        "CC immunity protects against crowd control. Ability defense includes",
+        "parries, invulnerability and Spellbreaker's large-hit mitigation. Bullet",
+        "defense includes evasion, deflection and return fire. Enemy damage",
+        "reduction can affect fire rate, Spirit Power or outgoing damage.",
+        "",
+        "## Overrides",
+        "",
+        *(
+            f"- **{o.name}** ({key}) — {o.reason}"
+            for key, o in OVERRIDES.items()
+            if key not in inactive
+        ),
+        *(f"- **Warning** — {warning}" for warning in inactive.values()),
+        "",
+        "## All shop items",
+        "",
+        *table,
+        "",
+        "Generated from the [recorded shop](../tests/fixtures/shop-items.json) by",
+        "[the item audit](../scripts/audit_item_tags.py).",
+        "",
+    ]
+    return "\n".join(lines)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--refresh", action="store_true", help="replace the fixture and review table"
+    )
+    args = parser.parse_args()
+    with DeadlockAPIClient() as client:
+        rows = recording(client.get_json("/v1/assets/items", use_cache=False))
+    previous = json.loads(FIXTURE.read_text()) if FIXTURE.exists() else []
+    for change in changes(previous, rows):
+        print(change)
+    for warning in inactive_overrides(rows).values():
+        print(warning)
+    print(f"Checked {len(rows)} shop upgrades.")
+    if args.refresh:
+        # One line per item keeps patch diffs local.
+        FIXTURE.write_text(
+            "[\n"
+            + ",\n".join(json.dumps(row, ensure_ascii=False) for row in rows)
+            + "\n]\n"
+        )
+        REPORT.write_text(report(rows))
+
+
+if __name__ == "__main__":
+    main()

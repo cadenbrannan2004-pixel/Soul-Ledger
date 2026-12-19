@@ -1,8 +1,10 @@
 """Typed game assets backed by the REST client's disk cache."""
 
+import re
 from collections.abc import Callable, Iterable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from enum import StrEnum
+from html import unescape
 from typing import Any, Generic, TypeVar
 
 from soulledger.api import DeadlockAPIClient
@@ -65,10 +67,62 @@ class AssetTable(Generic[T]):
 
 
 @dataclass(frozen=True)
+class ItemEffect:
+    """One displayed tooltip block. Omitted section types are passive procs."""
+
+    mode: str
+    text: str
+    properties: dict[str, str | None]
+
+
+def tooltip_text(value: object) -> str:
+    if not isinstance(value, str):
+        return ""
+    return " ".join(unescape(re.sub(r"<[^>]*>", " ", value)).split())
+
+
+def _list(value: object) -> list:
+    return value if isinstance(value, list) else []
+
+
+def item_effects(row: dict) -> tuple[ItemEffect, ...]:
+    """Ignore missing or unfamiliar tooltip data without losing the catalog."""
+    properties = row.get("properties")
+    if not isinstance(properties, dict):
+        properties = {}
+    effects = []
+    for section in _list(row.get("tooltip_sections")):
+        if not isinstance(section, dict):
+            continue
+        mode = section.get("section_type") or "passive"
+        if mode not in ("innate", "passive", "active"):
+            continue
+        for block in _list(section.get("section_attributes")):
+            if not isinstance(block, dict):
+                continue
+            displayed = {}
+            for group in ("properties", "important_properties", "elevated_properties"):
+                for key in _list(block.get(group)):
+                    if not isinstance(key, str):
+                        continue
+                    # Status icons can be listed without a numeric property.
+                    prop = properties.get(key)
+                    value = prop.get("value") if isinstance(prop, dict) else None
+                    displayed[key] = (
+                        str(value) if type(value) in (str, float, int) else None
+                    )
+            effects.append(
+                ItemEffect(mode, tooltip_text(block.get("loc_string")), displayed)
+            )
+    return tuple(effects)
+
+
+@dataclass(frozen=True)
 class GameAssets:
     heroes: AssetTable[Hero]
     items: AssetTable[Item]
     build_tags: AssetTable[BuildTag]
+    item_effects: dict[int, tuple[ItemEffect, ...]] = field(default_factory=dict)
 
 
 def _field(row: dict, key: str, kind: type, default=None) -> Any:
@@ -136,29 +190,40 @@ def load_assets(
     require_catalog rejects empty hero or upgrade lists before caching them.
     """
 
-    def table(name: str, parse_row: Callable[[dict], T | None]) -> AssetTable[T]:
-        def parse(rows: Any) -> AssetTable[T]:
-            if not isinstance(rows, list) or not all(
-                isinstance(row, dict) for row in rows
-            ):
-                raise ValueError(f"Expected a list of objects for {name}")
-            result = AssetTable(
-                asset for row in rows if (asset := parse_row(row)) is not None
-            )
-            if require_catalog and name != "build-tags" and not result.by_id:
-                raise ValueError(f"Empty {name} catalog")
-            return result
-
-        return client.get_json(
-            f"/v1/assets/{name}",
-            ttl_s=ttl_s,
-            parse=parse,
-            force_refresh=force_refresh,
-            stale_if_error=stale_if_error,
+    def table(
+        rows: Any, name: str, parse_row: Callable[[dict], T | None]
+    ) -> AssetTable[T]:
+        if not isinstance(rows, list) or not all(isinstance(row, dict) for row in rows):
+            raise ValueError(f"Expected a list of objects for {name}")
+        result = AssetTable(
+            asset for row in rows if (asset := parse_row(row)) is not None
         )
+        if require_catalog and name != "build-tags" and not result.by_id:
+            raise ValueError(f"Empty {name} catalog")
+        return result
 
-    return GameAssets(
-        heroes=table("heroes", _hero),
-        items=table("items", _item),
-        build_tags=table("build-tags", _tag),
+    def parse_items(rows: Any):
+        # Cache fallback can invoke this parser twice. Keep each attempt isolated.
+        effects = {}
+
+        def shop_item(row: dict) -> Item | None:
+            item = _item(row)
+            if item and item.shopable:
+                effects[item.id] = item_effects(row)
+            return item
+
+        return table(rows, "items", shop_item), effects
+
+    options = dict(
+        ttl_s=ttl_s, force_refresh=force_refresh, stale_if_error=stale_if_error
     )
+    heroes = client.get_json(
+        "/v1/assets/heroes", parse=lambda rows: table(rows, "heroes", _hero), **options
+    )
+    items, effects = client.get_json("/v1/assets/items", parse=parse_items, **options)
+    tags = client.get_json(
+        "/v1/assets/build-tags",
+        parse=lambda rows: table(rows, "build-tags", _tag),
+        **options,
+    )
+    return GameAssets(heroes=heroes, items=items, build_tags=tags, item_effects=effects)
