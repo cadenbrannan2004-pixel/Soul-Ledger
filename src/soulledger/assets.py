@@ -1,8 +1,10 @@
 """Typed game assets backed by the REST client's disk cache."""
 
+import re
 from collections.abc import Callable, Iterable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from enum import StrEnum
+from html import unescape
 from typing import Any, Generic, TypeVar
 
 from soulledger.api import DeadlockAPIClient
@@ -65,10 +67,62 @@ class AssetTable(Generic[T]):
 
 
 @dataclass(frozen=True)
+class ItemEffect:
+    """One displayed tooltip block. Omitted section types are passive procs."""
+
+    mode: str
+    text: str
+    properties: dict[str, str | None]
+
+
+def tooltip_text(value: object) -> str:
+    if not isinstance(value, str):
+        return ""
+    return " ".join(unescape(re.sub(r"<[^>]*>", " ", value)).split())
+
+
+def _list(value: object) -> list:
+    return value if isinstance(value, list) else []
+
+
+def item_effects(row: dict) -> tuple[ItemEffect, ...]:
+    """Ignore missing or unfamiliar tooltip data without losing the catalog."""
+    properties = row.get("properties")
+    if not isinstance(properties, dict):
+        properties = {}
+    effects = []
+    for section in _list(row.get("tooltip_sections")):
+        if not isinstance(section, dict):
+            continue
+        mode = section.get("section_type") or "passive"
+        if mode not in ("innate", "passive", "active"):
+            continue
+        for block in _list(section.get("section_attributes")):
+            if not isinstance(block, dict):
+                continue
+            displayed = {}
+            for group in ("properties", "important_properties", "elevated_properties"):
+                for key in _list(block.get(group)):
+                    if not isinstance(key, str):
+                        continue
+                    # Status icons can be listed without a numeric property.
+                    prop = properties.get(key)
+                    value = prop.get("value") if isinstance(prop, dict) else None
+                    displayed[key] = (
+                        str(value) if type(value) in (str, float, int) else None
+                    )
+            effects.append(
+                ItemEffect(mode, tooltip_text(block.get("loc_string")), displayed)
+            )
+    return tuple(effects)
+
+
+@dataclass(frozen=True)
 class GameAssets:
     heroes: AssetTable[Hero]
     items: AssetTable[Item]
     build_tags: AssetTable[BuildTag]
+    item_effects: dict[int, tuple[ItemEffect, ...]] = field(default_factory=dict)
 
 
 def _field(row: dict, key: str, kind: type, default=None) -> Any:
@@ -157,8 +211,17 @@ def load_assets(
             stale_if_error=stale_if_error,
         )
 
+    effects = {}
+
+    def shop_item(row: dict) -> Item | None:
+        item = _item(row)
+        if item and item.shopable:
+            effects[item.id] = item_effects(row)
+        return item
+
     return GameAssets(
         heroes=table("heroes", _hero),
-        items=table("items", _item),
+        items=table("items", shop_item),
         build_tags=table("build-tags", _tag),
+        item_effects=effects,
     )

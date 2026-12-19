@@ -476,3 +476,37 @@ draft offline. Each retrain adds to repository history. Train candidates
 under ignored names, review both files for private data, and publish
 the selected pair with updated scores and checksums. Reassess calibration
 as Deadlock patches change the game.
+
+## ADR-014: Use buyer-facing counter tags from item tooltips
+
+**Status:** Accepted
+**Date:** 2026-12-19
+
+### Context
+
+The next-item panel, draft plan and build ranker need a shared meaning
+for each counter. A property can be unused, benefit an ally, harm the
+buyer or reduce an enemy's resistance. For example, Cheat Death penalizes
+the buyer's healing. Refresher retains two positive resist values that
+the shop no longer displays.
+
+### Decision
+
+Use the [eleven counter tags](ITEM_TAGS.md) for effects the buyer can
+apply to an enemy or use for protection. Require visible tooltip evidence.
+Keep innate, passive and active effects distinct, and count each tag once
+per item. Leave ambiguous effects untagged. Keep exceptions in one table
+keyed by item ID, with a name, explanation and a required tooltip cue.
+
+A full hand-maintained catalog would need review on every patch. Matching
+item names or all property keys would confuse opposite effects. Instead,
+derive the tags from the current shop and keep a recorded catalog for
+offline review and tests.
+
+### Consequences
+
+Tags explain a possible interaction. Later ranking work still needs to
+consider strength, triggers, availability and hero fit. English text rules
+can miss a reworded effect. Run the [shop audit](ARCHITECTURE.md#item-reason-tags-m3-1)
+after patches. A missing tag never prevents the service from loading an
+otherwise valid item. The public item schema stays unchanged.

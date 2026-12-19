@@ -142,14 +142,14 @@ hand. CI fails if it is stale.
 | `src/soulledger/__init__.py` | 0 | stub |
 | `src/soulledger/analytics.py` | 246 | implemented |
 | `src/soulledger/api.py` | 273 | implemented |
-| `src/soulledger/assets.py` | 130 | implemented |
+| `src/soulledger/assets.py` | 182 | implemented |
 | `src/soulledger/baseline.py` | 220 | implemented |
 | `src/soulledger/config.py` | 16 | implemented |
 | `src/soulledger/dataset.py` | 212 | implemented |
 | `src/soulledger/explain.py` | 200 | implemented |
 | `src/soulledger/features.py` | 226 | implemented |
 | `src/soulledger/ingest.py` | 174 | implemented |
-| `src/soulledger/recommender.py` | 0 | stub |
+| `src/soulledger/recommender.py` | 130 | implemented |
 | `src/soulledger/service/__init__.py` | 0 | stub |
 | `src/soulledger/service/app.py` | 111 | implemented |
 | `src/soulledger/service/live.py` | 0 | stub |
@@ -159,7 +159,7 @@ hand. CI fails if it is stale.
 | `src/soulledger/timeline.py` | 179 | implemented |
 | `src/soulledger/train_win_model.py` | 264 | implemented |
 
-19 modules: 15 implemented, 4 stub. Lines are non-empty lines.
+19 modules: 16 implemented, 3 stub. Lines are non-empty lines.
 
 ### Test inventory (`tests/`)
 
@@ -174,6 +174,7 @@ hand. CI fails if it is stale.
 | `tests/test_explain.py` | 12 |
 | `tests/test_features.py` | 10 |
 | `tests/test_ingest.py` | 10 |
+| `tests/test_item_tags.py` | 5 |
 | `tests/test_probe_live_api.py` | 13 |
 | `tests/test_service.py` | 28 |
 | `tests/test_snapshot_assets.py` | 1 |
@@ -183,7 +184,7 @@ hand. CI fails if it is stale.
 | `tests/test_timeline.py` | 14 |
 | `tests/test_train_win_model.py` | 8 |
 
-216 tests in 17 files.
+221 tests in 18 files.
 
 ### Milestone progress (`docs/MILESTONES.md`)
 
@@ -192,12 +193,12 @@ hand. CI fails if it is stale.
 | Milestone 0: Project Foundation & Living Bible | 7/7 | complete |
 | Milestone 1: Data Layer, Game Assets & Deadlock API Clients | 7/7 | complete |
 | Milestone 2: Win Probability, Threat & Explainability Engine | 8/8 | complete |
-| Milestone 3: Counter-Item & Community Build Recommender | 0/4 | planned |
+| Milestone 3: Counter-Item & Community Build Recommender | 1/4 | in progress |
 | Milestone 4: Section 1 MVP — Live In-Game Companion Web App | 4/14 | in progress |
 | Milestone 5: Section 2 — Post-Match Companion | 0/6 | planned |
 | Milestone 6: Section 3 — Build Playground & Desktop Packaging | 0/5 | planned |
 
-26/51 cards complete across 7 milestones.
+27/51 cards complete across 7 milestones.
 
 ### Architecture decisions (`docs/DECISIONS.md`)
 
@@ -216,6 +217,7 @@ hand. CI fails if it is stale.
 | ADR-011 | Power spikes for the top threat and every counter | Accepted |
 | ADR-012 | Hero-select predictions with an unknown side | Accepted |
 | ADR-013 | Ship the win model in Git | Accepted |
+| ADR-014 | Use buyer-facing counter tags from item tooltips | Accepted |
 
-13 ADRs recorded.
+14 ADRs recorded.
 <!-- AUTO-SYNC:END -->

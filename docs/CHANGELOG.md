@@ -64,6 +64,13 @@ Do not edit between the markers.
   Documented how to handle replayed states and preserve
   spike alerts across reconnects.
 
+### Milestone 3: Counter-Item & Community Build Recommender
+
+- M3-1: added eleven buyer-facing counter tags from shop tooltips. The
+  [full shop table](ITEM_TAGS.md) lists 76 tagged items and 97 untagged
+  items. An online patch audit reports catalog changes. Tests use a
+  recorded shop and run offline.
+
 ### Milestone 2: Win Probability, Threat & Explainability Engine
 
 - M2-7: added `SpikeDetector` for major item completions and soul leads by
