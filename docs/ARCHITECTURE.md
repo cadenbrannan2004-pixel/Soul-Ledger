@@ -462,7 +462,9 @@ row order.
 `WinModel.load().predict(vector)` returns the calibrated Team0 probability.
 The git-ignored `models/win_model.json` contains the native booster text with the
 ordered feature names, pinned `hero_ids`, and the intercept and slope for
-`sigmoid(intercept + slope * raw_score)`. Prediction rejects a different catalog.
+`sigmoid(intercept + slope * raw_score)`. Prediction rejects a different feature set.
+At inference, pass `model_hero_ids=model.hero_ids` to `features.snapshot` to
+keep the trained columns even when today's selectable heroes change.
 The adjacent `win_model.metrics.json` holds validation and test scores plus the
 phase bins used by `scripts/plot_calibration.py`.
 
@@ -647,8 +649,8 @@ against 73.1% observed across 12,582 rows.
 ### Win probability explanations (M2-5)
 
 `explain.top_factors(snapshot)` defaults to Team0 and up to three factors.
-For the matchup endpoint and live panel, reuse a loaded model and the same
-hero catalog as the snapshot. Without a name for a pick, the text uses its ID.
+Reuse a loaded model for repeated calls. The matchup endpoint converts these
+raw values to [probability changes](#hero-select-predictions-m4-2). Without a name for a pick, the text uses its ID.
 
 ```python
 result = explain.top_factors(
@@ -945,11 +947,13 @@ little support for predicting a jump in short-term kill risk. The comparison
 can reuse controls, omits assists and does not account for hero roles or
 proximity. No API or UI integration is included in M2-7.
 
-## Local API (M4-1)
+## Local API (M4-1, M4-2)
 
 [Run the FastAPI service](../README.md#run-the-local-api) on `127.0.0.1:8000`.
-At startup each process loads one `GameAssets` through `load_assets` and closes
-its `DeadlockAPIClient`. Requests share the catalog through FastAPI's lifespan state.
+Each process loads one `GameAssets` and one `WinModel` at startup. FastAPI's
+lifespan state shares both and a single `DeadlockAPIClient` until shutdown.
+A lock serializes matchup requests for the local user so concurrent requests
+share a single cache fill and take turns using the booster.
 Startup fetches missing entries and refreshes heroes, items and build tags
 independently once each cache entry reaches 24 hours. To refresh all three
 after a patch, prefix the run command with `SOULLEDGER_REFRESH_ASSETS=1`.
@@ -963,15 +967,52 @@ again at the next startup. There is no background refresh.
 
 | GET route | Response |
 | --- | --- |
-| `/health` | HTTP 200 with `status` (`ok` or `degraded`) and `assets_loaded`. |
-| `/heroes` | All heroes by name. Filter on `selectable` for the roster picker. |
-| `/items` | All upgrades by name. Filter on `shopable` for purchases. |
+| `/api/health` | HTTP 200 with `assets_loaded`, `model_loaded` and `status` (`ok` if both loaded, otherwise `degraded`). |
+| `/api/heroes` | All heroes by name. Filter on `selectable` for the roster picker. |
+| `/api/items` | All upgrades by name. Filter on `shopable` for purchases. |
 
 Both lists preserve IDs that can appear in matches even when the hero or
 item is unavailable today. The existing `Hero` and `Item` dataclasses define
 the response schemas in `/openapi.json`. If any table has no usable copy,
 the service logs the cause and both lists return HTTP 503 with a `detail` message.
 Restart to retry. The web demo continues to use its fixture catalog until M4-6.
+
+### Hero-select predictions (M4-2)
+
+`POST /api/matchup` takes `your_team` and `enemy_team` (six distinct integer
+hero IDs each), `hero_id` from your team, and optionally your `side`
+(`Team0`, `Team1` or null). Shape and type errors return 422. Unknown IDs,
+duplicates and a misplaced selected hero return 400. Any hero in the asset
+catalog is known, even if disabled. The service builds a time-zero
+`MatchState` with no samples, items or events. Draft slots follow the input
+order, 0–5 for your team and 6–11 for the enemy.
+
+`service.matchup.predict_matchup` uses the model's trained pick columns.
+A new hero has no pick column. For now, issue an `unmodeled_pick` warning
+with `hero_id` and `hero_name` for each such pick. Keep all twelve heroes
+in pair rates and in `rank_threats`. Its six records are independent of side.
+
+For each assignment, `top_factors` supplies the raw score from the sum of
+TreeSHAP terms in one booster call. Use the same Platt calibration as
+`WinModel.predict`. For Team1 undo the raw sign flip before calibration
+and complement the result. Given player-relative raw base and score
+`b, s` and corresponding probabilities `B, P`, multiply each contribution
+by `(P - B) / (s - b)`. Near zero net change use `slope × B × (1 - B)`.
+With no side specified, average both probabilities, bases and contributions
+by key ([ADR-012](DECISIONS.md#adr-012-hero-select-predictions-with-an-unknown-side)).
+Use neutral wording when sides disagree about a standout pick or matchup rate.
+Rank by absolute change, fold changes below 0.005 into `other`, and show
+`favors` with each factor. The result satisfies
+`base_probability + sum(f.contribution for f in factors) + other = win_probability`.
+
+The health check describes startup only. A missing model leaves catalog
+routes available and returns 503 on matchup until the file is installed
+and the service restarted. The first matchup for a UTC day loads the
+preceding 14 complete days of counter and synergy stats. Validate both
+tables before caching. A failed fetch, invalid table or table with no
+games returns 503 and the next request can retry. Missing individual pairs
+follow the normal sparse-history rules. M4-13 adds the plan and builds
+after M3-3 and M3-4.
 
 ## Dual-mode live companion
 
@@ -1007,7 +1048,8 @@ the last known state.
 | `threats.py` | Implemented (M2-6) | Six enemies ranked for one hero, with score components, counter tags and reasons. |
 | `spikes.py` | Implemented (M2-7) | Item completions and soul lead crossings for the top threat and tagged counters. |
 | `recommender.py` | Stub (M3) | Counter-item recommender (`+Win%` per candidate item, reason tags) and community build ranker. |
-| `service/app.py` | Implemented (M4-1) | Local FastAPI service for health, heroes and items. |
+| `service/app.py` | Implemented (M4-1, M4-2) | Local FastAPI service for health, heroes, items and matchups. |
+| `service/matchup.py` | Implemented (M4-2) | Draft validation, calibrated factors and ranked threats for the selected hero. |
 | `service/live.py` | Stub (M4) | Live adapter: polls active matches, reads the SSE stream, keeps the match state current. |
 
 ### Frontend (`web/`)

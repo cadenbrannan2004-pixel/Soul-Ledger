@@ -403,3 +403,31 @@ M4-9 can explain why an enemy triggered an alert even if the ranking has
 since changed. Send at most one alert per enemy and kind in a state, in
 threat rank order with items before souls. A change of rank never resets
 the cooldown or replays a past event.
+
+## ADR-012: Hero-select predictions with an unknown side
+
+**Status:** Accepted
+**Date:** 2026-12-19
+
+### Context
+
+At hero select the player may know both rosters without knowing which side
+they will play. The booster predicts Team0. Swapping teams changes the model
+inputs, and its Platt sigmoid is nonlinear. Averaging two raw scores before
+calibration would produce a different estimate from averaging probabilities.
+
+### Decision
+
+For each possible assignment, calibrate the Team0 score and base value.
+Complement both for a player on Team1. Allocate the change from base to
+prediction across the player's signed raw contributions in proportion to
+their size, using the sigmoid derivative when the net raw change is zero.
+For an unknown side, give each assignment half weight and combine factors
+by key before filtering small contributions. Keep the remainder in `other`.
+
+### Consequences
+
+The endpoint reports additive probability changes for either input mode.
+These explain how the model reached the displayed number. They do not
+estimate the effect of swapping a hero. An unknown side takes two booster
+evaluations but shares one set of priors and one threat ranking.

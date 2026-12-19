@@ -35,9 +35,9 @@ From the repository root, start the service on localhost with
 .venv/bin/python -m uvicorn soulledger.service.app:app --host 127.0.0.1
 ```
 
-Open [the interactive docs](http://127.0.0.1:8000/docs) to try `GET /health`,
-`GET /heroes` and `GET /items`. The [OpenAPI schema](http://127.0.0.1:8000/openapi.json)
-describes all three responses. The lists include disabled heroes and legacy upgrades
+Open [the interactive docs](http://127.0.0.1:8000/docs) to try `GET /api/health`,
+`GET /api/heroes`, `GET /api/items` and `POST /api/matchup`. The [OpenAPI schema](http://127.0.0.1:8000/openapi.json)
+describes the requests and responses. The lists include disabled heroes and legacy upgrades
 so you can look up their IDs from match data. Filter on `selectable` for a hero
 picker and `shopable` for purchases.
 
@@ -52,9 +52,36 @@ After a game patch, stop the service and force a refresh for one startup with
 SOULLEDGER_REFRESH_ASSETS=1 .venv/bin/python -m uvicorn soulledger.service.app:app --host 127.0.0.1
 ```
 
-If there's no usable catalog, `/health` returns HTTP 200 with
-`{"status":"degraded","assets_loaded":false}` and both lists return HTTP 503.
-Check the startup log, restore access and restart the service to retry.
+Check `/api/health` for `assets_loaded` and `model_loaded`. It returns HTTP 200
+with `status` set to `degraded` if either failed at startup. Without a usable
+catalog the lists and matchup return HTTP 503. Check the startup log, restore
+access and restart. The lists work without a model.
+
+### Predict a matchup
+
+Place a trained `models/win_model.json` in the repository before startup.
+The model is git-ignored and absent from a fresh clone. See
+[Train the win model](#train-the-win-model) to build one locally.
+
+```bash
+curl -sS http://127.0.0.1:8000/api/matchup \
+  -H 'Content-Type: application/json' \
+  -d '{"your_team":[6,1,13,20,11,27],"enemy_team":[2,15,4,7,31,25],"hero_id":6}'
+```
+
+Use twelve distinct IDs from `/api/heroes`. Include your hero in `your_team`.
+If you know your side, add `"side":"Team0"` or `"side":"Team1"`. Omitting it
+averages both predictions. The response includes your team's `win_probability`,
+up to three `factors` and six ranked `threats` to your hero. Add the signed
+factor contributions and `other` to `base_probability` to recover the estimate.
+A contribution of 0.01 means one percentage point.
+
+Each `unmodeled_pick` warning names a hero whose pick effect the model
+cannot score. Their matchup history still counts when available.
+Malformed requests return 422 and invalid rosters return 400. A missing
+model returns 503 with restart instructions. The first prediction each UTC
+day may need the Deadlock API to fetch matchup and synergy data. If that
+fails, retry the request when the API recovers.
 
 ## Load recent match history
 

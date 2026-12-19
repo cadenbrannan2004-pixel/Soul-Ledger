@@ -53,9 +53,13 @@ class WinModel:
     intercept: float
     slope: float
 
+    def calibrate(self, raw: float | np.ndarray) -> float | np.ndarray:
+        """Convert a raw Team0 score (including a SHAP base value) to probability."""
+        return baseline.sigmoid(self.intercept + self.slope * raw)
+
     def probabilities(self, x: np.ndarray) -> np.ndarray:
         raw = self.booster.predict(x, raw_score=True, num_threads=THREADS)
-        return baseline.sigmoid(self.intercept + self.slope * raw)
+        return self.calibrate(raw)
 
     def ordered_row(self, vector: Mapping[str, float | None]) -> np.ndarray:
         """Reorder an M2-1 vector and pass missing values to LightGBM as NaN."""

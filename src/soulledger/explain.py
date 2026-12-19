@@ -3,6 +3,7 @@
 from collections.abc import Mapping
 from dataclasses import dataclass
 from math import fsum, isfinite
+from typing import Literal
 
 from soulledger.timeline import TEAMS
 from soulledger.train_win_model import WinModel
@@ -16,7 +17,7 @@ class Factor:
     key: str
     text: str
     contribution: float
-    favors: str
+    favors: Literal["your team", "enemy team"]
 
 
 @dataclass(frozen=True)
@@ -153,17 +154,21 @@ def top_factors(
     *,
     team: str = "Team0",
     limit: int = 3,
+    min_contribution: float = MIN_CONTRIBUTION,
     model: WinModel | None = None,
     hero_names: Mapping[int, str] | None = None,
 ) -> Explanation:
     """Rank groups by absolute net contribution. Positive favors the chosen team.
 
-    The limit is a ceiling. All groups may fall into other.
+    The limit is a ceiling. Set min_contribution to zero to defer filtering
+    small amounts until after combining explanations.
     Base, contributions, other and score are raw log odds before Platt calibration.
     Pass a loaded model and hero ID-to-name map for repeated live calls.
     """
     if team not in TEAMS or limit < 0:
         raise ValueError("Expected Team0 or Team1 and a nonnegative limit")
+    if min_contribution < 0:
+        raise ValueError("Expected a nonnegative contribution threshold")
     side = TEAMS.index(team)
     if model is None:
         model = WinModel.load()
@@ -179,7 +184,8 @@ def top_factors(
         amount = fsum(contributions[c] for c in columns)
         values = [snapshot[c] for c in columns]
         if (
-            abs(amount) < MIN_CONTRIBUTION
+            abs(amount) < min_contribution
+            or amount == 0
             or key == "timing"
             or (snapshot["time_s"] == 0 and key not in ("picks", "matchups", "synergy"))
             or any(v is None or not isfinite(v) for v in values)
