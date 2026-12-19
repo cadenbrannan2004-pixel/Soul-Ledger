@@ -153,7 +153,7 @@ hand. CI fails if it is stale.
 | `src/soulledger/service/__init__.py` | 0 | stub |
 | `src/soulledger/service/app.py` | 111 | implemented |
 | `src/soulledger/service/live.py` | 0 | stub |
-| `src/soulledger/service/matchup.py` | 147 | implemented |
+| `src/soulledger/service/matchup.py` | 145 | implemented |
 | `src/soulledger/spikes.py` | 149 | implemented |
 | `src/soulledger/threats.py` | 147 | implemented |
 | `src/soulledger/timeline.py` | 179 | implemented |

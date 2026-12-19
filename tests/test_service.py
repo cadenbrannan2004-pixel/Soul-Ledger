@@ -649,18 +649,19 @@ def test_unknown_side_weights_heroes_even_when_pick_group_cancels(
     assert factor["contribution"] == pytest.approx((1 / (1 + np.exp(-10)) - 0.5) / 10)
 
 
-def test_unknown_side_does_not_quote_a_one_sided_rate(
-    upstream, catalog, roster, contributions
+@pytest.mark.parametrize("reverse_wins", [500, 460], ids=["tied", "different"])
+def test_unknown_side_warns_about_uneven_matchup_history(
+    upstream, catalog, roster, contributions, reverse_wins
 ):
     counters = catalog["/v1/analytics/hero-counter-stats"]
     counters[0]["wins"] = 520  # Averages 51% with (1, 8).
-    counters[1]["wins"] = 500  # Reverse direction ties at 50%.
+    counters[1]["wins"] = reverse_wins  # With (7, 2), gives our team 50% or 52%.
     contributions({"counter_rate": 0.4}, {"counter_rate": -0.2})
     with TestClient(service.app) as client:
         body = client.post("/api/matchup", json=roster).json()
     (factor,) = body["factors"]
     assert factor["key"] == "matchups"
-    assert "51.0%" not in factor["text"]
+    assert factor["text"] == "Matchup history is uneven, so this is a rough estimate."
     total = body["base_probability"] + factor["contribution"] + body["other"]
     assert total == pytest.approx(body["win_probability"])
 

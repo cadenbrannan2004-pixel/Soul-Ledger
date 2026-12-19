@@ -1006,10 +1006,10 @@ With no side specified, average both probabilities, bases and contributions
 by key ([ADR-012](DECISIONS.md#adr-012-hero-select-predictions-with-an-unknown-side)).
 Average each picked hero's signed contribution in probability units before
 choosing standout names with `explain.describe_picks`. Include individual
-contributions even if the group cancels on one side. When only one side
-shows a matchup factor, say so and leave the hidden side's amount in
-`other`. Quote a percentage only when both displayed rates agree or the
-player supplied a side.
+contributions even if the group cancels on one side. If only one side
+shows a matchup factor or the displayed rates differ, show “Matchup
+history is uneven, so this is a rough estimate.” Keep any hidden
+contribution in `other`.
 Rank by absolute change, fold changes below 0.005 into `other`, and show
 `favors` with each factor. The result satisfies
 `base_probability + sum(f.contribution for f in factors) + other = win_probability`.

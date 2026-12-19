@@ -119,12 +119,10 @@ def _combine(
         text = group[0][1]
         if key == "picks":
             text = explain.describe_picks(picked, amount, own_heroes, names)
-        elif key == "matchups":
-            # Don't present a single directional rate as a two-sided average.
-            if len(group) != len(results):
-                text = "Only one side shows a matchup signal."
-            elif any(label != text for _, label in group):
-                text = "Historical matchup rates vary by side."
+        elif key == "matchups" and (
+            len(group) != len(results) or any(label != text for _, label in group)
+        ):
+            text = "Matchup history is uneven, so this is a rough estimate."
         favors = "your team" if amount > 0 else "enemy team"
         factors.append(explain.Factor(key, text, amount, favors))
     factors.sort(key=lambda f: -abs(f.contribution))
