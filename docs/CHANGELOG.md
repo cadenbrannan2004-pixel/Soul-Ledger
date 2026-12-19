@@ -66,9 +66,10 @@ Do not edit between the markers.
 
 ### Milestone 3: Counter-Item & Community Build Recommender
 
-- M3-1: added eleven buyer-facing counter tags from shop tooltips. The
-  [full shop table](ITEM_TAGS.md) lists 76 tagged items and 97 untagged
-  items. An online patch audit reports catalog changes. Tests use a
+- M3-1: added fifteen buyer-facing counter tags from shop tooltips. The
+  [full shop table](ITEM_TAGS.md) lists 85 tagged items and 88 untagged
+  items. It preserves each activation mode. The patch audit reports
+  catalog changes and inactive overrides. Tests use a
   recorded shop and run offline.
 
 ### Milestone 2: Win Probability, Threat & Explainability Engine

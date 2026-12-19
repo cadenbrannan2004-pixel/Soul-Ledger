@@ -1,26 +1,36 @@
 # Shop item counter tags
 
-Of 173 shop upgrades, 76 have a counter tag and 97 are untagged. Rules supply 93 item–tag pairs and overrides supply 3.
+Of 173 shop upgrades, 85 have a counter tag and 88 are untagged. Rules supply 114 item–tag pairs and overrides supply 3.
 
 Innate bonuses come with the item. Passive effects may need a trigger.
 Active effects require using the item. Each item counts once per tag,
-even when a triggered bonus adds to a permanent stat. An asterisk marks
+even when several modes appear together. Metal Skin, for example, has
+innate bullet resistance and active bullet immunity. An asterisk marks
 an override. Tier 5 prices are placeholders. Untagged items may still
 be useful outside these [counter rules](ARCHITECTURE.md#item-reason-tags-m3-1).
 
 | Tag | Items |
 |---|---:|
+| Ability defense | 4 |
+| Anti-air | 2 |
 | Anti-heal | 8 |
 | Barrier | 10 |
-| Bullet resist | 21 |
+| Bullet defense | 23 |
+| CC immunity | 3 |
 | Cleanse | 4 |
 | Debuff resist | 8 |
 | Disarm | 3 |
+| Enemy damage reduction | 10 |
 | Melee resist | 6 |
 | Mobility lock | 4 |
 | Silence or curse | 4 |
 | Slow resist | 4 |
 | Spirit resist | 24 |
+
+CC immunity protects against crowd control. Ability defense includes
+parries, invulnerability and Spellbreaker's large-hit mitigation. Bullet
+defense includes evasion, deflection and return fire. Enemy damage
+reduction can affect fire rate, Spirit Power or outgoing damage.
 
 ## Overrides
 
@@ -37,25 +47,25 @@ be useful outside these [counter rules](ARCHITECTURE.md#item-reason-tags-m3-1).
 | Arctic Blast | 4 | Spirit resist (innate) |
 | Armor Piercer | 4 | Untagged |
 | Ballistic Enchantment | 3 | Untagged |
-| Battle Vest | 2 | Bullet resist (innate) |
-| Berserker | 3 | Bullet resist (innate) |
-| Blood Tribute | 3 | Debuff resist (innate), Spirit resist (innate) |
+| Battle Vest | 2 | Bullet defense (innate) |
+| Berserker | 3 | Bullet defense (innate) |
+| Blood Tribute | 3 | Debuff resist (innate + active), Spirit resist (innate) |
 | Boundless Spirit | 4 | Untagged |
 | Bullet Lifesteal | 2 | Untagged |
-| Bullet Resilience | 3 | Bullet resist (innate) |
-| Bullet Resist Shredder | 2 | Bullet resist (innate) |
+| Bullet Resilience | 3 | Bullet defense (innate + passive) |
+| Bullet Resist Shredder | 2 | Bullet defense (innate) |
 | Burst Fire | 3 | Untagged |
 | Capacitor | 4 | Mobility lock (active) |
 | Celestial Blessing | 5 | Untagged |
-| Cheat Death | 4 | Bullet resist (innate), Cleanse (passive) |
-| Cloak of Opportunity | 5 | Barrier (passive) |
+| Cheat Death | 4 | Bullet defense (innate), Cleanse (passive) |
+| Cloak of Opportunity | 5 | Barrier (passive), CC immunity (passive) |
 | Close Quarters | 1 | Melee resist (innate) |
 | Cold Front | 2 | Spirit resist (innate) |
-| Colossus | 4 | Bullet resist (active), Spirit resist (active) |
+| Colossus | 4 | Bullet defense (active), Spirit resist (active) |
 | Compress Cooldown | 2 | Untagged |
-| Counterspell | 3 | Untagged |
+| Counterspell | 3 | Ability defense (passive) |
 | Crippling Headshot | 4 | Anti-heal (passive) |
-| Crushing Fists | 4 | Bullet resist (innate) |
+| Crushing Fists | 4 | Bullet defense (innate) |
 | Cultist Sacrifice | 3 | Untagged |
 | Cursed Relic | 4 | Disarm (active), Silence or curse (active) |
 | Debuff Reducer | 2 | Debuff resist (passive) |
@@ -65,14 +75,14 @@ be useful outside these [counter rules](ARCHITECTURE.md#item-reason-tags-m3-1).
 | Divine Barrier | 4 | Barrier (active), Cleanse (active) |
 | Diviner's Kevlar | 4 | Barrier (passive) |
 | Duration Extender | 2 | Untagged |
-| Echo Shard | 4 | Bullet resist (innate), Spirit resist (innate) |
-| Electric Slippers | 5 | Untagged |
+| Echo Shard | 4 | Bullet defense (innate), Spirit resist (innate) |
+| Electric Slippers | 5 | Bullet defense (passive) |
 | Enchanter's Emblem | 2 | Spirit resist (innate) |
 | Enduring Speed | 2 | Slow resist (passive) |
 | Escalating Exposure | 4 | Spirit resist (innate) |
-| Escalating Resilience | 3 | Bullet resist (passive) |
+| Escalating Resilience | 3 | Bullet defense (passive) |
 | Eternal Gift | 5 | Untagged |
-| Ethereal Shift | 4 | Spirit resist (active) |
+| Ethereal Shift | 4 | Ability defense (active), Spirit resist (active) |
 | Express Shot | 3 | Untagged |
 | Extended Magazine | 1 | Untagged |
 | Extra Charge | 1 | Untagged |
@@ -80,8 +90,8 @@ be useful outside these [counter rules](ARCHITECTURE.md#item-reason-tags-m3-1).
 | Extra Regen | 1 | Untagged |
 | Extra Spirit | 1 | Untagged |
 | Extra Stamina | 1 | Untagged |
-| Fleetfoot | 2 | Bullet resist (innate), Slow resist (active) |
-| Focus Lens | 4 | Silence or curse (active) |
+| Fleetfoot | 2 | Bullet defense (innate), Slow resist (active) |
+| Focus Lens | 4 | Enemy damage reduction (active), Silence or curse (active) |
 | Fortitude | 3 | Untagged |
 | Frenzy | 4 | Debuff resist (passive) |
 | Frostbite Charm | 5 | Untagged |
@@ -91,7 +101,7 @@ be useful outside these [counter rules](ARCHITECTURE.md#item-reason-tags-m3-1).
 | Greater Expansion | 3 | Spirit resist (innate) |
 | Grit | 1 | Barrier (active) |
 | Guardian Ward | 2 | Barrier (active) |
-| Haunting Shot | 5 | Anti-heal (passive) |
+| Haunting Shot | 5 | Anti-heal (passive), Enemy damage reduction (passive) |
 | Headhunter | 3 | Untagged |
 | Headshot Booster | 1 | Untagged |
 | Healbane | 2 | Anti-heal (passive) |
@@ -102,16 +112,16 @@ be useful outside these [counter rules](ARCHITECTURE.md#item-reason-tags-m3-1).
 | Heroic Aura | 3 | Untagged |
 | High-Velocity Rounds | 1 | Untagged |
 | Hollow Point | 3 | Untagged |
-| Hunter's Aura | 3 | Untagged |
+| Hunter's Aura | 3 | Enemy damage reduction (passive) |
 | Improved Spirit | 2 | Untagged |
-| Indomitable | 4 | Barrier (passive), Bullet resist (innate), Cleanse (passive), Spirit resist (innate) |
+| Indomitable | 4 | Barrier (passive), Bullet defense (innate), Cleanse (passive), Spirit resist (innate) |
 | Infinite Rounds | 5 | Untagged |
 | Infuser | 4 | Spirit resist (innate) |
-| Inhibitor | 4 | Anti-heal (passive) |
+| Inhibitor | 4 | Anti-heal (passive), Enemy damage reduction (passive) |
 | Intensifying Magazine | 2 | Untagged |
-| Juggernaut | 4 | Melee resist (innate), Slow resist (innate) |
+| Juggernaut | 4 | Enemy damage reduction (passive), Melee resist (innate), Slow resist (innate) |
 | Kinetic Dash | 2 | Untagged |
-| Knockdown | 3 | Untagged |
+| Knockdown | 3 | Anti-air (active) |
 | Leech | 4 | Untagged |
 | Lifestrike | 3 | Untagged |
 | Lightning Scroll | 4 | Untagged |
@@ -119,10 +129,10 @@ be useful outside these [counter rules](ARCHITECTURE.md#item-reason-tags-m3-1).
 | Lucky Shot | 4 | Untagged |
 | Magic Carpet | 4 | Slow resist (active) |
 | Majestic Leap | 3 | Barrier (active) |
-| Melee Charge | 2 | Bullet resist (innate) |
+| Melee Charge | 2 | Bullet defense (innate) |
 | Melee Lifesteal | 1 | Untagged |
 | Mercurial Magnum | 4 | Untagged |
-| Metal Skin | 3 | Bullet resist (innate) |
+| Metal Skin | 3 | Bullet defense (innate + active) |
 | Monster Rounds | 1 | Untagged |
 | Mystic Burst | 1 | Untagged |
 | Mystic Conduit | 5 | Untagged |
@@ -136,10 +146,10 @@ be useful outside these [counter rules](ARCHITECTURE.md#item-reason-tags-m3-1).
 | Nullification Burst | 5 | Anti-heal (active), Debuff resist (innate), Mobility lock (active) |
 | Omnicharge Signet | 5 | Untagged |
 | Opening Rounds | 2 | Untagged |
-| Phantom Strike | 4 | Disarm (active) |
-| Plated Armor | 4 | Untagged |
+| Phantom Strike | 4 | Anti-air (active), Disarm (active) |
+| Plated Armor | 4 | Bullet defense (passive) |
 | Point Blank | 3 | Melee resist (innate) |
-| Prism Blast | 5 | Untagged |
+| Prism Blast | 5 | Ability defense (active) |
 | Quicksilver Reload | 2 | Untagged |
 | Radiant Regeneration | 3 | Untagged |
 | Rapid Recharge | 3 | Untagged |
@@ -151,31 +161,31 @@ be useful outside these [counter rules](ARCHITECTURE.md#item-reason-tags-m3-1).
 | Rescue Beam | 3 | Untagged |
 | Restorative Locket | 2 | Spirit resist (innate) |
 | Restorative Shot | 1 | Untagged |
-| Return Fire | 2 | Bullet resist (innate) |
+| Return Fire | 2 | Bullet defense (innate + active) |
 | Ricochet | 4 | Untagged |
 | Runed Gauntlets | 5 | Melee resist (innate) |
-| Rusted Barrel | 1 | Untagged |
+| Rusted Barrel | 1 | Enemy damage reduction (active) |
 | Scourge | 4 | Debuff resist (active), Spirit resist (active) |
 | Seraphim Wings | 5 | Untagged |
-| Shadow Strike | 5 | Bullet resist (passive)*, Spirit resist (passive)* |
+| Shadow Strike | 5 | Bullet defense (passive)*, Spirit resist (passive)* |
 | Shadow Weave | 3 | Untagged |
 | Sharpshooter | 3 | Untagged |
 | Shrink Ray | 5 | Untagged |
 | Silence Wave | 3 | Silence or curse (active) |
-| Silencer | 4 | Silence or curse (passive), Spirit resist (innate) |
-| Siphon Bullets | 4 | Bullet resist (innate) |
+| Silencer | 4 | Enemy damage reduction (passive), Silence or curse (passive), Spirit resist (innate) |
+| Siphon Bullets | 4 | Bullet defense (innate) |
 | Slowing Bullets | 2 | Untagged |
 | Slowing Hex | 2 | Mobility lock (active) |
-| Spellbreaker | 4 | Debuff resist (innate), Spirit resist (innate) |
+| Spellbreaker | 4 | Ability defense (passive), Debuff resist (innate), Spirit resist (innate) |
 | Spellslinger | 4 | Untagged |
 | Spirit Burn | 4 | Anti-heal (passive) |
 | Spirit Lifesteal | 2 | Untagged |
 | Spirit Rend | 3 | Untagged |
-| Spirit Resilience | 3 | Spirit resist (innate) |
-| Spirit Sap | 2 | Untagged |
+| Spirit Resilience | 3 | Spirit resist (innate + passive) |
+| Spirit Sap | 2 | Enemy damage reduction (active) |
 | Spirit Shielding | 2 | Barrier (passive), Spirit resist (passive) |
 | Spirit Shredder | 2 | Untagged |
-| Spirit Snatch | 3 | Spirit resist (passive) |
+| Spirit Snatch | 3 | Enemy damage reduction (passive), Spirit resist (passive) |
 | Spirit Strike | 1 | Untagged |
 | Spiritual Overflow | 4 | Untagged |
 | Split Shot | 2 | Untagged |
@@ -183,8 +193,8 @@ be useful outside these [counter rules](ARCHITECTURE.md#item-reason-tags-m3-1).
 | Stalker | 2 | Untagged |
 | Stamina Mastery | 3 | Untagged |
 | Superior Cooldown | 3 | Untagged |
-| Superior Duration | 3 | Bullet resist (innate) |
-| Suppressor | 2 | Bullet resist (innate) |
+| Superior Duration | 3 | Bullet defense (innate) |
+| Suppressor | 2 | Bullet defense (innate), Enemy damage reduction (passive) |
 | Surge of Power | 3 | Untagged |
 | Swift Striker | 2 | Untagged |
 | Tankbuster | 3 | Untagged |
@@ -194,14 +204,14 @@ be useful outside these [counter rules](ARCHITECTURE.md#item-reason-tags-m3-1).
 | Toxic Bullets | 3 | Anti-heal (passive) |
 | Transcendent Cooldown | 4 | Untagged |
 | Trophy Collector | 2 | Untagged |
-| Unstable Concoction | 5 | Untagged |
-| Unstoppable | 4 | Debuff resist (innate) |
-| Vampiric Burst | 4 | Bullet resist (innate) |
+| Unstable Concoction | 5 | CC immunity (active) |
+| Unstoppable | 4 | CC immunity (active), Debuff resist (innate) |
+| Vampiric Burst | 4 | Bullet defense (innate) |
 | Veil Walker | 3 | Untagged |
 | Vortex Web | 4 | Mobility lock (active)* |
-| Warp Stone | 3 | Bullet resist (active) |
+| Warp Stone | 3 | Bullet defense (active) |
 | Weakening Headshot | 2 | Untagged |
-| Weapon Shielding | 2 | Barrier (passive), Bullet resist (passive) |
+| Weapon Shielding | 2 | Barrier (passive), Bullet defense (passive) |
 | Weighted Shots | 3 | Debuff resist (innate) |
 | Witchmail | 4 | Spirit resist (innate) |
 

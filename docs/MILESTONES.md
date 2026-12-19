@@ -190,7 +190,9 @@ Exit criteria: for any state, the engine returns ranked affordable items with re
   - Done when: every shop item has tags or is listed as untagged, with a test.
   - Notes: [Full shop table](ITEM_TAGS.md) and [patch audit](ARCHITECTURE.md#reviewing-a-patch).
     [ADR-014](DECISIONS.md#adr-014-use-buyer-facing-counter-tags-from-item-tooltips)
-    defines which effects qualify.
+    defines which effects qualify. Heroic Aura and Celestial Blessing need
+    confirmation of buyer protection. Leech's description mentions resisting
+    anti-heal, but its tooltip does not. All three stay untagged.
 - [ ] **M3-2** `ml`: Next-item `+Win%` recommender
   - Goal: for each affordable candidate item, the modeled win probability change of adding it
     to the current snapshot; returns slot, soul cost, reason tags and `+Win%`.
@@ -203,6 +205,10 @@ Exit criteria: for any state, the engine returns ranked affordable items with re
   - Done when: a fixture roster returns a plan with reasons, under a test.
   - Notes: Match M3-1 tags to enemy traits. Check trigger, magnitude and
     activation before treating a conditional effect as reliable protection.
+    Keep all modes for a given tag. Exclude tier 5 items from the buy plan
+    even when tagged. Their 9999 price is a placeholder. Fury Trance
+    silences the buyer and disables stamina use and regeneration, so its
+    active spirit resist suits few heroes.
 - [ ] **M3-4** `ml`: Community build ranker against the enemy roster
   - Goal: score builds from `/v1/builds` and `/v1/analytics/hero-build-stats` for your hero by win rate,
     popularity and fit against the enemy roster's threat tags; return the in-game Build ID,
@@ -339,7 +345,7 @@ builds, with the delay labeled.
   - Goal: recommended items with slot, soul cost, reason tag and `+Win%`.
   - Done when: a component test renders a recorded recommendation.
   - Notes: Show the reason label and distinguish activated or triggered
-    effects. Allow an item without a counter tag.
+    effects, including items with both. Allow an item without a counter tag.
 - [ ] **M4-11** `ui`: Community build panel with Build ID
   - Goal: the best-fitting builds with in-game Build ID (copyable), fit score and rationale,
     ability order and item path.

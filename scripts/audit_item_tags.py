@@ -2,7 +2,7 @@
 
 import argparse
 import json
-from collections import Counter
+from collections import Counter, defaultdict
 from pathlib import Path
 
 from soulledger.api import DeadlockAPIClient
@@ -14,12 +14,19 @@ FIXTURE = ROOT / "tests/fixtures/shop-items.json"
 REPORT = ROOT / "docs/ITEM_TAGS.md"
 
 
+def _objects(value):
+    if isinstance(value, list):
+        yield from (entry for entry in value if isinstance(entry, dict))
+
+
 def recording(rows: list[dict]) -> list[dict]:
     """Keep tooltip references and numeric values, dropping icons and inline SVG."""
     result = []
     for row in rows:
         if row.get("type") != "upgrade" or row.get("shopable") is not True:
             continue
+        if type(row.get("id")) is not int or not isinstance(row.get("name"), str):
+            raise ValueError("Expected shop item ID and name")
         item = {
             key: row[key]
             for key in (
@@ -32,16 +39,20 @@ def recording(rows: list[dict]) -> list[dict]:
                 "cost",
                 "activation",
             )
+            if key in row
         }
+        properties = row.get("properties")
+        if not isinstance(properties, dict):
+            properties = {}
         item["properties"] = {
             key: {"value": prop["value"]}
-            for key, prop in sorted(row["properties"].items())
-            if prop.get("value") is not None
+            for key, prop in sorted(properties.items())
+            if isinstance(prop, dict) and prop.get("value") is not None
         }
         sections = []
-        for section in row["tooltip_sections"]:
+        for section in _objects(row.get("tooltip_sections")):
             blocks = []
-            for block in section["section_attributes"]:
+            for block in _objects(section.get("section_attributes")):
                 fields = {
                     key: block[key]
                     for key in (
@@ -81,23 +92,48 @@ def changes(old: list[dict], new: list[dict]) -> list[str]:
     return differences
 
 
+def inactive_overrides(rows: list[dict]) -> dict[int, str]:
+    """Flag retired items and overrides that no longer match the displayed mechanic."""
+    by_id = {row["id"]: row for row in rows}
+    warnings = {}
+    for key, override in OVERRIDES.items():
+        row = by_id.get(key)
+        if row is None:
+            issue = "item missing from the shop"
+        else:
+            applied = {
+                r.tag for r in item_reasons(key, item_effects(row)) if r.is_override
+            }
+            if applied == set(override.tags):
+                continue
+            issue = "tooltip cue no longer matches"
+        warnings[key] = f"Inactive override for {override.name} ({key}) — {issue}."
+    return warnings
+
+
 def report(rows: list[dict]) -> str:
     counts = Counter()
     manual = 0
     tagged = 0
+    inactive = inactive_overrides(rows)
     table = ["| Item | Tier | Counter tags |", "|---|---:|---|"]
     for row in rows:
         reasons = item_reasons(row["id"], item_effects(row))
         tagged += bool(reasons)
-        labels = []
+        modes = defaultdict(list)
+        overridden = set()
         for reason in reasons:
-            counts[reason.tag] += 1
-            manual += reason.is_override
-            labels.append(
-                f"{reason.tag} ({reason.mode})" + ("*" if reason.is_override else "")
-            )
+            modes[reason.tag].append(reason.mode)
+            if reason.is_override:
+                overridden.add(reason.tag)
+        counts.update(modes.keys())
+        manual += len(overridden)
+        labels = [
+            f"{tag} ({' + '.join(values)})" + ("*" if tag in overridden else "")
+            for tag, values in modes.items()
+        ]
         tags = ", ".join(labels) or "Untagged"
-        table.append(f"| {row['name']} | {row['item_tier']} | {tags} |")
+        table.append(f"| {row['name']} | {row.get('item_tier', '?')} | {tags} |")
     lines = [
         "# Shop item counter tags",
         "",
@@ -106,7 +142,8 @@ def report(rows: list[dict]) -> str:
         "",
         "Innate bonuses come with the item. Passive effects may need a trigger.",
         "Active effects require using the item. Each item counts once per tag,",
-        "even when a triggered bonus adds to a permanent stat. An asterisk marks",
+        "even when several modes appear together. Metal Skin, for example, has",
+        "innate bullet resistance and active bullet immunity. An asterisk marks",
         "an override. Tier 5 prices are placeholders. Untagged items may still",
         "be useful outside these [counter rules](ARCHITECTURE.md#item-reason-tags-m3-1).",
         "",
@@ -114,9 +151,19 @@ def report(rows: list[dict]) -> str:
         "|---|---:|",
         *(f"| {tag} | {counts[tag]} |" for tag in sorted(Tag)),
         "",
+        "CC immunity protects against crowd control. Ability defense includes",
+        "parries, invulnerability and Spellbreaker's large-hit mitigation. Bullet",
+        "defense includes evasion, deflection and return fire. Enemy damage",
+        "reduction can affect fire rate, Spirit Power or outgoing damage.",
+        "",
         "## Overrides",
         "",
-        *(f"- **{o.name}** ({key}) — {o.reason}" for key, o in OVERRIDES.items()),
+        *(
+            f"- **{o.name}** ({key}) — {o.reason}"
+            for key, o in OVERRIDES.items()
+            if key not in inactive
+        ),
+        *(f"- **Warning** — {warning}" for warning in inactive.values()),
         "",
         "## All shop items",
         "",
@@ -140,6 +187,8 @@ def main():
     previous = json.loads(FIXTURE.read_text()) if FIXTURE.exists() else []
     for change in changes(previous, rows):
         print(change)
+    for warning in inactive_overrides(rows).values():
+        print(warning)
     print(f"Checked {len(rows)} shop upgrades.")
     if args.refresh:
         # One line per item keeps patch diffs local.

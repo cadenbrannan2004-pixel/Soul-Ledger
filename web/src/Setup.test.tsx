@@ -191,8 +191,10 @@ test.each([
 
 test.each([
   [0.48, "Behind"],
+  [0.4896, "About even"],
   [0.49, "About even"],
   [0.51, "About even"],
+  [0.5104, "About even"],
   [0.52, "Ahead"],
 ] as const)(
   "shows the outlook for %s and an empty counter summary",

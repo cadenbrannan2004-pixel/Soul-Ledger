@@ -995,9 +995,15 @@ The 20 blocks missing a section type were on passive items.
 
 `recommender.shop_reasons(assets)` maps every shop ID to a tuple of
 `Reason` values or an empty tuple. Each reason includes a `Tag` with a
-short display label, mode, evidence and override flag. Prefer innate
-protection when a trigger adds more of the same stat. The label describes
-a capability. Its strength and uptime still need evaluation for each build.
+short display label, mode, evidence and override flag. Keep one reason per
+(tag, mode), ordered by label and then innate, passive and active. Count
+each item once per tag in the summary. For example, Metal Skin grants
+12% innate bullet resistance and temporary immunity on activation.
+A ranker needs both the trigger and the specific effect to assess fit.
+
+Each cache parse builds the item table and its effects together. If a
+refresh fails halfway, the fallback starts over from the last valid
+response. Neither partial items nor their effects survive.
 
 | Counter | Evidence and coverage |
 |---|---|
@@ -1005,7 +1011,12 @@ a capability. Its strength and uptime still need evaluation for each build.
 | Silence or curse | Enemy silence marker (`StatusEffectEMP`). Includes Cursed Relic. Silence alone does not guarantee a channel interrupt. |
 | Disarm | Enemy disarm marker (`StatusEffectDisarmed`) against weapon attacks. |
 | Mobility lock | Explicit lock on movement skills, items or stamina use. Ordinary slows and stamina drain do not qualify. |
-| Bullet, spirit and melee resist | Positive, displayed buyer gains for the corresponding damage type. Exclude NPC armor and enemy shred. Bullet Resist Shredder qualifies for its separate +9% innate resist. |
+| Bullet defense | Positive buyer resistance, bullet evasion while sliding, deflection, immunity or retaliation. Return Fire's active shoots back. Only its innate stat reduces incoming damage. Exclude NPC armor and enemy shred. Bullet Resist Shredder qualifies for its separate +9% innate resist. |
+| Spirit and melee resist | Positive, displayed buyer gains for the corresponding damage type, including the buyer's share of a resistance steal. |
+| CC immunity | Temporary immunity to crowd control from Unstoppable or a comparable effect. A single cleanse does not confer ongoing immunity. |
+| Ability defense | Spell parry, temporary invulnerability or reduction of a large spirit hit. Spellbreaker mitigates a hit without avoiding it. |
+| Enemy damage reduction | Lower enemy fire rate, Spirit Power, outgoing spirit damage or overall damage. Require evidence that the enemy suffers the penalty. Cursed Relic and Golden Goose Egg penalize the buyer. |
+| Anti-air | An enhanced stun against airborne targets or an explicit pull to the ground. Increased gravity by itself stays under mobility lock. |
 | Slow resist | Positive slow resistance or immunity during flight. |
 | Debuff resist | Positive status resistance against negative effects. |
 | Cleanse | Explicit removal of negative effects. Check the trigger and exclusions before relying on it against a particular disable. |
@@ -1019,15 +1030,26 @@ effect blocks movement abilities and items. It leaves stamina available.
 [Heroic Aura](https://deadlock.wiki/Heroic_Aura) describes nearby friendly
 units for its passive. [Celestial Blessing](https://deadlock.wiki/Celestial_Blessing)
 describes allies. Both remain untagged pending confirmation that the
-buyer receives the protection. Generic damage, healing, evasion, stuns
-and invulnerability are outside this vocabulary.
+buyer receives the protection. Leech's description mentions resistance to
+healing reduction, but its displayed tooltip lacks that effect, so it stays
+untagged. Fury Trance grants spirit resistance while silencing the buyer
+and disabling stamina usage and regeneration. This tradeoff limits its use.
+
+[Focus Lens](https://deadlock.wiki/Focus_Lens) displays −30 enemy Spirit
+Power among its targeted stats even though the prose focuses on silence.
+[Spirit Snatch](https://deadlock.wiki/Spirit_Snatch) explicitly steals Spirit
+Power on melee hits. Both reduce enemy output. Generic stuns, ordinary
+healing and damage bonuses remain outside this vocabulary.
 
 ### Reviewing a patch
 
 Run `.venv/bin/python scripts/audit_item_tags.py` to fetch current shop
 evidence without touching the service cache. It reports added, removed
 and changed IDs, including value and tooltip changes that leave the tags
-unchanged. Review those effects and the overrides in `recommender.py`.
+unchanged. Missing optional properties or tooltip sections leave less
+evidence to tag. The audit and generated table warn when an override's
+item disappears or its cue stops matching. Review those effects and
+the overrides in `recommender.py`.
 Run again with `--refresh` to update the trimmed recording and table.
 Inspect both diffs, adjust rule tests, then run `make check`. Only the
 explicit audit contacts the live API. CI compares the generated table

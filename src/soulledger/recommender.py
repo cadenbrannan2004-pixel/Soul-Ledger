@@ -12,7 +12,11 @@ class Tag(StrEnum):
     SILENCE = "Silence or curse"
     DISARM = "Disarm"
     MOBILITY_LOCK = "Mobility lock"
-    BULLET_RESIST = "Bullet resist"
+    BULLET_DEFENSE = "Bullet defense"
+    CC_IMMUNITY = "CC immunity"
+    ABILITY_DEFENSE = "Ability defense"
+    DAMAGE_REDUCTION = "Enemy damage reduction"
+    ANTI_AIR = "Anti-air"
     SPIRIT_RESIST = "Spirit resist"
     MELEE_RESIST = "Melee resist"
     SLOW_RESIST = "Slow resist"
@@ -31,10 +35,15 @@ class Reason:
 
 # Only player-facing gains. Neither resistance shred nor NPC armor belongs here.
 _GAINS = {
-    "BulletResist": Tag.BULLET_RESIST,
-    "BuffBulletResist": Tag.BULLET_RESIST,
-    "BulletResistBelowThreshold": Tag.BULLET_RESIST,
-    "BulletResistPerStack": Tag.BULLET_RESIST,
+    "DeflectionPercent": Tag.BULLET_DEFENSE,
+    "BulletDamageReflectedPct": Tag.BULLET_DEFENSE,
+    "EvasionWhileSliding": Tag.BULLET_DEFENSE,
+    "SpellParryDuration": Tag.ABILITY_DEFENSE,
+    "SpiritDamageReductionProc": Tag.ABILITY_DEFENSE,
+    "BulletResist": Tag.BULLET_DEFENSE,
+    "BuffBulletResist": Tag.BULLET_DEFENSE,
+    "BulletResistBelowThreshold": Tag.BULLET_DEFENSE,
+    "BulletResistPerStack": Tag.BULLET_DEFENSE,
     "TechResist": Tag.SPIRIT_RESIST,
     "BuffTechResist": Tag.SPIRIT_RESIST,
     "TechResistBelowThreshold": Tag.SPIRIT_RESIST,
@@ -64,7 +73,7 @@ OVERRIDES = {
     2319629810: Override(
         "Shadow Strike",
         "steal bullet and spirit resistance",
-        (Tag.BULLET_RESIST, Tag.SPIRIT_RESIST),
+        (Tag.BULLET_DEFENSE, Tag.SPIRIT_RESIST),
         "passive",
         "A melee hit from stamina stealth steals both resists. The tooltip says active, but activation is passive.",
     ),
@@ -84,6 +93,28 @@ def _number(value: str | None) -> float:
     except ValueError:
         return 0
     return number if isfinite(number) else 0
+
+
+def _enemy_damage(text: str, stats: dict[str, str | None]) -> str | None:
+    """Distinguish weakening an opponent from paying a damage cost yourself."""
+    if _number(stats.get("FireRateSlow")) > 0 and (
+        "their fire rate" in text or ("enemies'" in text and "fire rate" in text)
+    ):
+        return "FireRateSlow"
+    # Focus Lens shows the penalty in its enemy-targeted stats but omits it
+    # from the prose. Ignore an incidental mention of an enemy in a self cost.
+    if "target an enemy" in text and _number(stats.get("TechPowerReduction")) < 0:
+        return "TechPowerReduction"
+    if (
+        "target's outgoing spirit damage" in text
+        and _number(stats.get("TechDamageReduction")) < 0
+    ):
+        return "TechDamageReduction"
+    if _number(stats.get("OutgoingDamagePenaltyPercent")) < 0 and (
+        "enemy's damage output" in text or "target's outgoing damage" in text
+    ):
+        return "OutgoingDamagePenaltyPercent"
+    return None
 
 
 def _rules(effect: ItemEffect):
@@ -107,6 +138,28 @@ def _rules(effect: ItemEffect):
             yield Tag.SILENCE, key
         elif hostile and key == "StatusEffectDisarmed":
             yield Tag.DISARM, key
+    if hostile:
+        if evidence := _enemy_damage(text, stats):
+            yield Tag.DAMAGE_REDUCTION, evidence
+        if "increased against airborne targets" in text:
+            yield Tag.ANTI_AIR, "longer airborne stun"
+        if "pull them to the ground" in text:
+            yield Tag.ANTI_AIR, "grounds the target"
+    if (
+        "steals spirit resist and spirit power" in text
+        and _number(stats.get("TechPowerGain")) > 0
+    ):
+        yield Tag.DAMAGE_REDUCTION, "steals spirit power"
+    if "become immune to bullets" in text:
+        yield Tag.BULLET_DEFENSE, "bullet immunity"
+    if (
+        "become unstoppable" in text
+        or "grants you unstoppable" in text
+        or "become immune to stun" in text
+    ):
+        yield Tag.CC_IMMUNITY, "temporary control immunity"
+    if "become invulnerable" in text or "become untargetable and invincible" in text:
+        yield Tag.ABILITY_DEFENSE, "temporary invulnerability"
     if "prevents stamina usage and healing effects on enemies" in text:
         yield Tag.ANTI_HEAL, "blocks enemy healing"
         yield Tag.MOBILITY_LOCK, "blocks enemy stamina"
@@ -126,19 +179,19 @@ def _rules(effect: ItemEffect):
 
 
 def item_reasons(item_id: int, effects: tuple[ItemEffect, ...]) -> tuple[Reason, ...]:
-    """One reason per tag, preferring an innate benefit to a triggered bonus."""
+    """Keep each activation mode even when the same item also grants an innate stat."""
     found = {}
     override = OVERRIDES.get(item_id)
     for effect in effects:
         for tag, evidence in _rules(effect):
-            if tag not in found or effect.mode == "innate":
-                found[tag] = Reason(tag, effect.mode, evidence)
+            found.setdefault((tag, effect.mode), Reason(tag, effect.mode, evidence))
         if override and override.cue in effect.text.casefold():
             for tag in override.tags:
-                found[tag] = Reason(
+                found[tag, override.mode] = Reason(
                     tag, override.mode, override.reason, is_override=True
                 )
-    return tuple(found[tag] for tag in sorted(found))
+    modes = {"innate": 0, "passive": 1, "active": 2}
+    return tuple(sorted(found.values(), key=lambda r: (r.tag, modes[r.mode])))
 
 
 def shop_reasons(assets: GameAssets) -> dict[int, tuple[Reason, ...]]:
