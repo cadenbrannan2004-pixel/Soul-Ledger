@@ -225,7 +225,8 @@ builds, with the delay labeled.
     their average, changing hero catalogs, invalid rosters and unavailable data.
   - Notes: [ADR-012](DECISIONS.md#adr-012-hero-select-predictions-with-an-unknown-side)
     covers calibration and averaging. Show `unmodeled_pick` warnings for heroes
-    outside training. The owner has yet to decide how to distribute the model.
+    outside training. The owner chose to include the model in the repository
+    in a separate change after M4-6.
     M4-13 adds recommendations after M3-3 and M3-4.
 - [ ] **M4-3** `api`: Live adapter for active matches and the SSE stream
   - Goal: `soulledger.service.live` follows one match, keeps its match state current, reports the
@@ -264,19 +265,23 @@ builds, with the delay labeled.
     memory. Test a browser reconnect. Use `matchup_lock` when sharing
     `DeadlockAPIClient` or `features._rates` with the matchup endpoint.
     Neither protects its mutable state from concurrent updates.
+    Convert live factors to probability changes as M4-2 does (ADR-012).
+    `explain.top_factors` returns the same `Factor` type in raw log odds.
+    Test the sum against the calibrated probability before displaying points.
     Optional toolkit: `sse-starlette` for FastAPI `EventSourceResponse`.
 - [x] **M4-5** `ui`: React and TypeScript web app scaffold
   - Goal: a React and TypeScript app in `web/` built with Vite, with lint and
     tests wired into `make check` and CI.
   - Done when: `make check` builds and tests `web/`.
   - Notes: Completed by M1-7 with Base UI (ADR-005, ADR-006). Service integration stays in M4.
-- [ ] **M4-6** `ui`: Match setup: Instant Matchup roster picker and live match finder
-  - Goal: pick the 12 heroes and your own, or pick a live match from the active list or by `match_id`.
-  - Done when: both paths load a match view, with a component test.
-  - Notes: Wire the web app to the FastAPI service here, following the M4-5 scaffold. Optional
-    toolkit: `openapi-fetch` with types generated from FastAPI's `/openapi.json`.
-    Proxy `/api` through Vite during development and keep the service same-origin.
-    Show the hero names from any `unmodeled_pick` warnings.
+- [x] **M4-6** `ui`: Instant Matchup hero select and results
+  - Goal: pick two teams of six and your hero, optionally choose a side, and
+    see the real draft prediction, factors and threats.
+  - Done when: offline component tests cover the picker, results, warnings,
+    empty factors, errors, retries and stale responses.
+  - Notes: [Run the companion](../README.md#try-the-live-companion) with the
+    local API. Vite proxies `/api`. The simulated dashboard is a separate demo.
+    M4-14 covers live match selection.
 - [ ] **M4-7** `ui`: Dual-team live scoreboard with Creep Score and hidden farm stats
   - Goal: both teams' CS, CS/min, denies, neutral souls, soul difference against your lane
     opponent, KDA, net worth, objectives and items, with the delay shown.
@@ -290,8 +295,10 @@ builds, with the delay labeled.
     Always show `favors` beside each factor's text, even when the model favors
     the team behind on that stat. Allow fewer than three factors or none.
   - Done when: a component test renders a recorded state.
-  - Notes: Use the matchup response's `other` for the "other factors" line at
-    draft. Multiply contributions by 100 for percentage points (ADR-012).
+  - Notes: M4-6 displays the draft probability, zero to three factors with
+    `favors`, the `other` remainder and warnings for unmodeled picks.
+    Live updates, a time series and a recorded-state test remain. Multiply
+    calibrated contributions by 100 for percentage points (ADR-012).
     In the raw model explanation, the magnitude of `Explanation.other`
     exceeded the top reason in 31% of snapshots from minute 25 onward, 18% at
     minutes 10–24, 5% at minutes 1–9 and 1% at draft. At 40:00 in one game,
@@ -302,7 +309,9 @@ builds, with the delay labeled.
 - [ ] **M4-9** `ui`: "Who Counters You" panel with power-spike alerts
   - Goal: ranked threats with reasons, and alerts when a threat spikes.
   - Done when: a component test shows an alert from a recorded spike.
-  - Notes: Show one list ranked by current danger. Keep a “Counters you” tag
+  - Notes: M4-6 shows all six draft threats in server order with reasons
+    and counter tags keyed by hero ID. Live reordering, power-spike alerts
+    and a recorded spike test remain. Keep a “Counters you” tag
     on each enemy with `Threat.counters_you` throughout the match, even when
     their rank or reason changes (ADR-010, owner decision 2026-12-18).
     Show item and soul alerts for the first-ranked threat and every tagged
@@ -332,6 +341,11 @@ builds, with the delay labeled.
   - Done when: an endpoint test on a fixture roster checks the plan, reasons
     and ranked builds with Build IDs in the same response as the prediction.
   - Notes: depends on M3-3 and M3-4. Supplies M4-10 and M4-11.
+- [ ] **M4-14** `ui`: Live match finder
+  - Goal: choose an active match or enter a match ID to open the live view.
+  - Done when: component tests cover both paths and an unavailable match.
+  - Notes: depends on the M4-3 live adapter. Replace the broadcast demo
+    entry point once the live view is available.
 
 ## Milestone 5: Section 2 — Post-Match Companion
 

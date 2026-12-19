@@ -35,6 +35,12 @@ Do not edit between the markers.
 
 ### Milestone 4: Live In-Game Companion Web App
 
+- M4-6: connected Instant Matchup to the local service. Pick twelve heroes
+  by portrait or keyboard, choose your hero and optionally your side, then
+  see draft win probability, factors, warnings and ranked threats. Retries
+  keep the roster. Close matchup rates now use their mean when rounding
+  differs. The simulated broadcast has a separate entry point. M4-14 tracks
+  the live match finder.
 - M4-2: moved the local routes under `/api` and added `POST /api/matchup`
   for hero-select win probability, calibrated factors and six enemy threats.
   Omit the side to average both assignments. Picks outside the trained hero

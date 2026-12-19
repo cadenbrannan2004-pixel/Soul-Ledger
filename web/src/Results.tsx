@@ -1,0 +1,139 @@
+import { Button } from "@base-ui/react/button";
+import { useEffect, useRef } from "react";
+import { useMatchup } from "./api";
+import { Art } from "./art";
+import type { Draft, Hero, Prediction } from "./model";
+
+const percent = (value: number) => (100 * value).toFixed(1) + "%";
+function Points({ change }: { change: number }) {
+  const magnitude = Math.abs(100 * change);
+  const sign = change > 0 ? "+" : change < 0 ? "−" : "";
+  return (
+    <strong className={change > 0 ? "up" : change < 0 ? "down" : ""}>
+      {sign}
+      {magnitude > 0 && magnitude < 0.05 ? "<0.1" : magnitude.toFixed(1)} pp
+    </strong>
+  );
+}
+
+function Forecast({ prediction }: { prediction: Prediction }) {
+  const { win_probability, base_probability, factors, other, warnings, side } =
+    prediction;
+  return (
+    <section className="panel forecast">
+      <h2>Win probability</h2>
+      <div className="estimate">
+        <strong>{percent(win_probability)}</strong>
+        <span>
+          Your team
+          <br />
+          {side === null
+            ? "Both sides averaged"
+            : side === "Team0"
+              ? "Amber"
+              : "Sapphire"}
+        </span>
+      </div>
+      <div className="odds" aria-hidden>
+        <div style={{ width: 100 * win_probability + "%" }} />
+      </div>
+      {warnings.map((w) => (
+        <p className="warning" key={w.hero_id}>
+          The model hasn’t learned how picking {w.hero_name} affects your odds.
+          This estimate leaves out that pick’s individual effect.
+        </p>
+      ))}
+      <div className="row factorHeading">
+        <h2>Top factors</h2>
+        <p>Base {percent(base_probability)}</p>
+      </div>
+      {factors.length === 0 && (
+        <p>No single factor stands out for this draft.</p>
+      )}
+      {factors.map((f) => (
+        <div className="factor" key={f.key}>
+          <div className="row">
+            <b className={f.favors === "your team" ? "up" : "down"}>
+              Favors {f.favors}
+            </b>
+            <Points change={f.contribution} />
+          </div>
+          <p>{f.text}</p>
+        </div>
+      ))}
+      <div className="row factor">
+        <b>Other factors</b>
+        <Points change={other} />
+      </div>
+      <p className="units">Changes are in percentage points (pp).</p>
+    </section>
+  );
+}
+
+export function Results({
+  draft,
+  heroes,
+  onEdit,
+}: {
+  draft: Draft;
+  heroes: Hero[];
+  onEdit: () => void;
+}) {
+  const { data, error, retry } = useMatchup(draft);
+  const title = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    title.current?.focus();
+  }, []);
+  const byId = new Map(heroes.map((h) => [h.id, h]));
+  const player = byId.get(draft.hero_id)!;
+  return (
+    <main className="setup results">
+      <div className="row heading">
+        <div className="row player">
+          <Art asset={player} portrait />
+          <div>
+            <small>Instant Matchup</small>
+            <h1 tabIndex={-1} ref={title}>
+              {player.name}
+            </h1>
+          </div>
+        </div>
+        <Button onClick={onEdit}>← Edit roster</Button>
+      </div>
+      <div role="status" className={data ? "srOnly" : "panel notice"}>
+        {data
+          ? `Your team has a ${percent(data.win_probability)} win probability. Six threats ranked for ${player.name}.`
+          : (error ?? "Calculating matchup…")}
+        {error && <Button onClick={retry}>Retry</Button>}
+      </div>
+      {data && (
+        <div className="predictions">
+          <Forecast prediction={data} />
+          <section className="panel ranking">
+            <h2>Who Counters You</h2>
+            <ol>
+              {data.threats.map((threat, i) => {
+                const hero = byId.get(threat.hero_id);
+                return (
+                  <li key={threat.hero_id}>
+                    <span aria-hidden>{i + 1}</span>
+                    {hero && <Art asset={hero} portrait />}
+                    <div>
+                      <div className="row">
+                        <b>{hero?.name ?? `Hero ${threat.hero_id}`}</b>
+                        {threat.counters_you && (
+                          <span className="tag">Counters you</span>
+                        )}
+                      </div>
+                      <p>{threat.reason}</p>
+                    </div>
+                  </li>
+                );
+              })}
+            </ol>
+          </section>
+        </div>
+      )}
+    </main>
+  );
+}

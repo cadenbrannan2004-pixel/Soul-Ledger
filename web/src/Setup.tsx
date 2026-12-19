@@ -1,181 +1,302 @@
 import { Button } from "@base-ui/react/button";
-import { Dialog } from "@base-ui/react/dialog";
 import { Input } from "@base-ui/react/input";
 import { Select } from "@base-ui/react/select";
-import { Tabs } from "@base-ui/react/tabs";
-import { useState } from "react";
+import { useRef, useState } from "react";
+import { useHeroes } from "./api";
 import { Art } from "./art";
-import type { Hero } from "./model";
+import type { Draft, Hero } from "./model";
+import { Results } from "./Results";
 
-interface Props {
-  heroes: Hero[];
-  roster: Hero[];
-  you: number;
-  matchId: string | null;
-  onStart: (roster: Hero[], you: number, id: string | null) => void;
-}
+type Side = NonNullable<Draft["side"]> | "unknown";
+const sides: { value: Side; label: string }[] = [
+  { value: "unknown", label: "I don't know" },
+  { value: "Team0", label: "Amber" },
+  { value: "Team1", label: "Sapphire" },
+];
 
-function HeroPicker({
-  hero,
-  choices,
-  own,
-  onPick,
+function Choice<T extends number | string>({
+  label,
+  items,
+  value,
+  onChange,
 }: {
-  hero: Hero;
-  choices: Hero[];
-  own: boolean;
-  onPick: (h: Hero) => void;
+  label: string;
+  items: { value: T; label: string }[];
+  value: T | null;
+  onChange: (value: T) => void;
 }) {
   return (
-    <Dialog.Root>
-      <Dialog.Trigger
-        className={"portrait" + (own ? " own" : "")}
-        aria-label={"Change " + hero.name}
-      >
-        <Art asset={hero} portrait />
-        {own && <span className="you">YOU</span>}
-        <span className="caption">
-          {hero.name}
-          <span aria-hidden>⇄</span>
-        </span>
-      </Dialog.Trigger>
-      <Dialog.Portal>
-        <Dialog.Backdrop className="shade" />
-        <Dialog.Popup className="picker panel">
-          <div className="row">
-            <Dialog.Title>Replace {hero.name}</Dialog.Title>
-            <Dialog.Close aria-label="Close">×</Dialog.Close>
-          </div>
-          <Dialog.Description>Choose an unassigned hero.</Dialog.Description>
-          <div className="choices">
-            {choices.map((h) => (
-              <Dialog.Close key={h.id} onClick={() => onPick(h)}>
-                <Art asset={h} />
-                {h.name}
-              </Dialog.Close>
-            ))}
-          </div>
-        </Dialog.Popup>
-      </Dialog.Portal>
-    </Dialog.Root>
+    <Select.Root<T>
+      items={items}
+      value={value}
+      disabled={!items.length}
+      onValueChange={(v) => {
+        if (v !== null) onChange(v);
+      }}
+    >
+      <div className="choice">
+        <Select.Label>{label}</Select.Label>
+        <Select.Trigger>
+          <Select.Value placeholder="Pick a hero" />
+          <Select.Icon aria-hidden>⌄</Select.Icon>
+        </Select.Trigger>
+      </div>
+      <Select.Portal>
+        <Select.Positioner sideOffset={6} alignItemWithTrigger={false}>
+          <Select.Popup className="panel menu">
+            <Select.List>
+              {items.map((item) => (
+                <Select.Item key={item.value} value={item.value}>
+                  <Select.ItemText>{item.label}</Select.ItemText>
+                  <Select.ItemIndicator>✓</Select.ItemIndicator>
+                </Select.Item>
+              ))}
+            </Select.List>
+          </Select.Popup>
+        </Select.Positioner>
+      </Select.Portal>
+    </Select.Root>
   );
 }
 
-export function Setup({ heroes, roster, you, matchId, onStart }: Props) {
-  const [picks, setPicks] = useState(roster);
-  const [mine, setMine] = useState(you);
-  const choices = heroes.filter((h) => !picks.some((p) => p.id === h.id));
+const empty: (Hero | null)[] = Array(12).fill(null);
+const teams = ["Your team", "Enemy team"];
+
+export function Setup() {
+  const { data: heroes, error, retry } = useHeroes();
+  const [picks, setPicks] = useState(empty);
+  const [mine, setMine] = useState(0);
+  const [side, setSide] = useState<Side>("unknown");
+  const [active, setActive] = useState(0);
+  const [query, setQuery] = useState("");
+  const [draft, setDraft] = useState<Draft>();
+  const search = useRef<HTMLInputElement>(null);
+  const submit = useRef<HTMLButtonElement>(null);
+
+  if (!heroes)
+    return (
+      <main className="setup">
+        <div className="heading">
+          <h1>Hero select</h1>
+        </div>
+        <div className="panel notice" role="status">
+          {error ?? "Loading heroes…"}
+          {error && <Button onClick={retry}>Retry</Button>}
+        </div>
+      </main>
+    );
+  if (draft)
+    return (
+      <Results
+        draft={draft}
+        heroes={heroes}
+        onEdit={() => {
+          setDraft(undefined);
+          requestAnimationFrame(() => submit.current?.focus());
+        }}
+      />
+    );
+
+  const selected = new Set(picks.flatMap((h) => (h ? [h.id] : [])));
+  const available = heroes.filter((h) =>
+    h.name.toLowerCase().includes(query.trim().toLowerCase()),
+  );
+  const first = available.find((h) => !selected.has(h.id));
+  const ready = active === -1;
+  const player = picks[mine];
+
+  function changeSlot(index: number, hero: Hero | null) {
+    const next = picks.map((p, i) => (i === index ? hero : p));
+    setPicks(next);
+    setQuery("");
+    // Continue on the chosen team, wrapping to earlier gaps as needed.
+    const following = next.indexOf(null, index + 1);
+    const nextIndex = !hero
+      ? index
+      : following < 0
+        ? next.indexOf(null)
+        : following;
+    setActive(nextIndex);
+    if (nextIndex === -1) requestAnimationFrame(() => submit.current?.focus());
+  }
+
+  function predict() {
+    if (!ready || !player) return;
+    const ids = Array.from(selected);
+    setDraft({
+      your_team: ids.slice(0, 6),
+      enemy_team: ids.slice(6),
+      hero_id: player.id,
+      side: side === "unknown" ? null : side,
+    });
+  }
+
   return (
     <main className="setup">
-      <Tabs.Root defaultValue={matchId ? "live" : "instant"}>
+      <div className="draftTop">
+        <Button className="skip" onClick={() => search.current?.focus()}>
+          Jump to hero search
+        </Button>
         <div className="row heading">
           <div>
-            <small>Live companion</small>
-            <h1>Match setup</h1>
+            <small>Instant Matchup</small>
+            <h1>Hero select</h1>
           </div>
-          <Tabs.List aria-label="Match mode">
-            <Tabs.Tab value="instant">Instant Matchup</Tabs.Tab>
-            <Tabs.Tab value="live">Live match</Tabs.Tab>
-          </Tabs.List>
-        </div>
-        <Tabs.Panel value="instant">
-          {["Your team", "Enemy team"].map((title, t) => (
-            <section key={title} className={t ? "enemy" : "friendly"}>
-              <h2 className="team">
-                {title}
-                <span>6 / 6</span>
-              </h2>
-              <div className="cards">
-                {picks.slice(t * 6, t * 6 + 6).map((h, j) => {
-                  const index = t * 6 + j;
-                  return (
-                    <HeroPicker
-                      key={index}
-                      hero={h}
-                      choices={choices}
-                      own={index === mine}
-                      onPick={(next) =>
-                        setPicks(picks.map((p, i) => (i === index ? next : p)))
-                      }
-                    />
-                  );
-                })}
-              </div>
-            </section>
-          ))}
-          <div className="row actions">
-            <Select.Root
+          <div className="controls">
+            <Choice
+              label="Your hero"
               items={picks
                 .slice(0, 6)
-                .map((p, i) => ({ value: i, label: p.name }))}
-              value={mine}
-              onValueChange={(v) => {
-                if (v !== null) setMine(v);
-              }}
-            >
-              <Select.Label>Your hero</Select.Label>
-              <Select.Trigger>
-                <Art asset={picks[mine]} />
-                <Select.Value />
-                <Select.Icon>⌄</Select.Icon>
-              </Select.Trigger>
-              <Select.Portal>
-                <Select.Positioner sideOffset={6} alignItemWithTrigger={false}>
-                  <Select.Popup className="panel menu">
-                    <Select.List>
-                      {picks.slice(0, 6).map((h, i) => (
-                        <Select.Item key={h.id} value={i}>
-                          <Select.ItemText>{h.name}</Select.ItemText>
-                          <Select.ItemIndicator>✓</Select.ItemIndicator>
-                        </Select.Item>
-                      ))}
-                    </Select.List>
-                  </Select.Popup>
-                </Select.Positioner>
-              </Select.Portal>
-            </Select.Root>
+                .flatMap((h, i) => (h ? [{ value: i, label: h.name }] : []))}
+              value={player ? mine : null}
+              onChange={setMine}
+            />
+            <Choice
+              label="Your side"
+              items={sides}
+              value={side}
+              onChange={setSide}
+            />
             <Button
+              ref={submit}
               className="primary"
-              onClick={() => onStart(picks, mine, null)}
+              disabled={!ready}
+              onClick={predict}
             >
-              View matchup <span aria-hidden="true">→</span>
+              View matchup <span aria-hidden>→</span>
             </Button>
           </div>
-        </Tabs.Panel>
-        <Tabs.Panel value="live">
-          <form
-            className="panel finder"
-            onSubmit={(e) => {
-              e.preventDefault();
-              onStart(
-                picks,
-                mine,
-                String(new FormData(e.currentTarget).get("match")),
-              );
+        </div>
+        <div className="lineups">
+          {teams.map((title, t) => {
+            const slots = picks.slice(t * 6, t * 6 + 6);
+            return (
+              <section key={title} className={t ? "enemy" : "friendly"}>
+                <h2 className="team">
+                  {title}
+                  <span>{slots.filter(Boolean).length} / 6</span>
+                </h2>
+                <div className="cards">
+                  {slots.map((hero, j) => {
+                    const i = t * 6 + j;
+                    return (
+                      <Button
+                        key={i}
+                        className="slot"
+                        aria-current={i === active ? "step" : undefined}
+                        aria-label={`${title}, slot ${j + 1}${i === mine ? ", you" : ""}: ${hero ? "Remove " + hero.name : "Choose hero"}`}
+                        onClick={(e) => {
+                          changeSlot(i, null);
+                          if (e.detail === 0) search.current?.focus();
+                        }}
+                      >
+                        {hero ? (
+                          <>
+                            <Art asset={hero} portrait />
+                            <span className="caption">{hero.name}</span>
+                            <span className="remove" aria-hidden>
+                              ×
+                            </span>
+                          </>
+                        ) : (
+                          <span aria-hidden className="plus">
+                            +
+                          </span>
+                        )}
+                        {i === mine && <span className="you">You</span>}
+                      </Button>
+                    );
+                  })}
+                </div>
+              </section>
+            );
+          })}
+        </div>
+        <div className="row tools">
+          <h2 aria-live="polite">
+            {ready
+              ? "Teams ready"
+              : active === mine
+                ? "Pick your hero"
+                : active < 6
+                  ? "Pick a teammate"
+                  : "Pick an enemy"}
+            <span className="srOnly"> · {selected.size} of 12 selected</span>
+          </h2>
+          <Button
+            className="reset"
+            disabled={!selected.size}
+            onClick={() => {
+              setPicks(empty);
+              setActive(0);
+              setMine(0);
+              setSide("unknown");
+              setQuery("");
             }}
           >
-            <h2>Find a live match</h2>
-            <p>
-              Preview the simulated broadcast with your roster. Any positive
-              match ID works.
-            </p>
-            <label>
-              Match ID
-              <Input
-                name="match"
-                defaultValue={matchId ?? ""}
-                placeholder="155778804"
-                inputMode="numeric"
-                pattern="[1-9][0-9]*"
-                required
-              />
-            </label>
-            <Button className="primary" type="submit">
-              Load match <span aria-hidden="true">→</span>
+            Reset
+          </Button>
+          <div className="search">
+            <svg
+              aria-hidden
+              width="18"
+              height="18"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+            >
+              <circle cx="10" cy="10" r="7" />
+              <path d="m15 15 6 6" />
+            </svg>
+            <Input
+              type="search"
+              ref={search}
+              aria-label="Search heroes"
+              placeholder="Search"
+              enterKeyHint="go"
+              value={query}
+              onValueChange={setQuery}
+              onKeyDown={(e) => {
+                if (e.nativeEvent.isComposing || e.repeat) return;
+                if (e.key === "Enter" && first && query.trim() && !ready) {
+                  e.preventDefault();
+                  changeSlot(active, first);
+                }
+              }}
+            />
+          </div>
+        </div>
+      </div>
+      <div className="pool">
+        {available.map((hero) => {
+          const taken = selected.has(hero.id);
+          return (
+            <Button
+              key={hero.id}
+              className="portrait"
+              disabled={taken || ready}
+              aria-label={hero.name}
+              data-taken={taken || undefined}
+              onClick={(e) => {
+                changeSlot(active, hero);
+                if (e.detail === 0) search.current?.focus();
+              }}
+            >
+              <Art asset={hero} portrait />
+              <span className="caption">{hero.name}</span>
+              {taken && (
+                <span aria-hidden className="check">
+                  ✓
+                </span>
+              )}
             </Button>
-          </form>
-        </Tabs.Panel>
-      </Tabs.Root>
+          );
+        })}
+      </div>
+      {!available.length && (
+        <p role="status">No matching heroes. Try a different name.</p>
+      )}
     </main>
   );
 }

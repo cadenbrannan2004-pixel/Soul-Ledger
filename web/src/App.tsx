@@ -1,29 +1,24 @@
 import { useState } from "react";
 import { Button } from "@base-ui/react/button";
-import { Popover } from "@base-ui/react/popover";
 import { Tooltip } from "@base-ui/react/tooltip";
 import { Setup } from "./Setup";
 import { Builds, Probability, Purchases, Scoreboard, Threats } from "./Panels";
-import { heroes, initialRoster, mockMatch } from "./mock/match";
-import type { Match } from "./model";
+import { mockMatch } from "./mock/match";
 
-function Dashboard({ match, onBack }: { match: Match; onBack: () => void }) {
-  const { seconds, id } = match;
+function Demo() {
+  const match = mockMatch();
+  const { seconds } = match;
   return (
     <main>
       <div className="row heading">
         <div>
-          <small>
-            {id ? "Match #" + id : "Instant Matchup"} ·{" "}
-            {match.roster[match.you].name}
-          </small>
+          <small>Broadcast demo · Simulated data</small>
           <h1>Match overview</h1>
         </div>
         <div className="clock">
           {Math.floor(seconds / 60)}:{String(seconds % 60).padStart(2, "0")}{" "}
           <span>~{match.delay} s behind</span>
         </div>
-        <Button onClick={onBack}>← Match setup</Button>
       </div>
       <div className="dashboard">
         <Scoreboard {...match} />
@@ -38,8 +33,7 @@ function Dashboard({ match, onBack }: { match: Match; onBack: () => void }) {
   );
 }
 export default function App() {
-  const [match, setMatch] = useState<Match>();
-  const [editing, setEditing] = useState(true);
+  const [demo, setDemo] = useState(false);
   return (
     <Tooltip.Provider>
       <header>
@@ -60,39 +54,15 @@ export default function App() {
             </svg>
             SoulLedger
           </div>
-          <Popover.Root>
-            <Popover.Trigger className="demo">
-              Demo data <span aria-hidden="true">ⓘ</span>
-            </Popover.Trigger>
-            <Popover.Portal>
-              <Popover.Positioner sideOffset={10}>
-                <Popover.Popup className="panel info">
-                  <Popover.Title>Preview mode</Popover.Title>
-                  <Popover.Description>
-                    Hero and item art comes from the Deadlock API. Match stats,
-                    forecasts and build IDs are examples. No live match is
-                    connected.
-                  </Popover.Description>
-                </Popover.Popup>
-              </Popover.Positioner>
-            </Popover.Portal>
-          </Popover.Root>
+          <Button className="demo" onClick={() => setDemo(!demo)}>
+            {demo ? "← Instant Matchup" : "Broadcast demo"}
+          </Button>
         </div>
       </header>
-      {editing || !match ? (
-        <Setup
-          heroes={heroes}
-          roster={match?.roster ?? initialRoster}
-          you={match?.you ?? 0}
-          matchId={match?.id ?? null}
-          onStart={(p, y, id) => {
-            setMatch(mockMatch(p, y, id));
-            setEditing(false);
-          }}
-        />
-      ) : (
-        <Dashboard match={match} onBack={() => setEditing(true)} />
-      )}
+      <div hidden={demo}>
+        <Setup />
+      </div>
+      {demo && <Demo />}
     </Tooltip.Provider>
   );
 }

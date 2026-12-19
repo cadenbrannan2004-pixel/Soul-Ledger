@@ -1,0 +1,274 @@
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from "@testing-library/react";
+import { afterEach, expect, test, vi } from "vitest";
+import App from "./App";
+import { initialRoster, heroes } from "./mock/match";
+import type { Prediction } from "./model";
+
+const catalog = [
+  ...initialRoster,
+  heroes.find((h) => h.name === "Pocket")!,
+  { ...initialRoster[0], id: 999, name: "Hidden", selectable: false },
+];
+const ids = initialRoster.map((h) => h.id);
+const draft = {
+  your_team: ids.slice(0, 6),
+  enemy_team: ids.slice(6),
+  hero_id: ids[0],
+  side: null,
+};
+const result: Prediction = {
+  side: null,
+  win_probability: 0.512,
+  base_probability: 0.5,
+  other: -0.008,
+  factors: [
+    {
+      key: "picks",
+      text: "Abrams stands out.",
+      contribution: 0.03,
+      favors: "your team",
+    },
+    {
+      key: "matchups",
+      text: "Your team has better historical matchups.",
+      contribution: -0.01,
+      favors: "enemy team",
+    },
+  ],
+  warnings: [],
+  threats: ids
+    .slice(6)
+    .reverse()
+    .map((hero_id, i) => ({
+      hero_id,
+      slot: 6 + i,
+      score: 6 - i,
+      matchup_points: 6 - i,
+      economy_points: 0,
+      item_points: 0,
+      counters_you: i === 1,
+      matchup_rate: 0.55,
+      expected_rate: 0.5,
+      matches: 2000,
+      net_worth: null,
+      item_souls: null,
+      reason_kind: "matchup",
+      reason: "Reason " + i,
+    })),
+};
+function setup() {
+  const fetch = vi
+    .fn<typeof globalThis.fetch>()
+    .mockResolvedValueOnce(Response.json(catalog));
+  vi.stubGlobal("fetch", fetch);
+  render(<App />);
+  return fetch;
+}
+async function fill() {
+  await screen.findByText("Pick your hero");
+  for (const h of initialRoster)
+    fireEvent.click(screen.getByRole("button", { name: h.name }));
+}
+function view() {
+  fireEvent.click(screen.getByRole("button", { name: "View matchup" }));
+}
+async function choose(label: string, name: string) {
+  const trigger = screen.getByRole("combobox", { name: new RegExp(label) });
+  fireEvent.keyDown(trigger, { key: "ArrowDown" });
+  const option = await screen.findByRole("option", { name });
+  fireEvent.pointerDown(option, { pointerType: "mouse" });
+  fireEvent.click(option);
+}
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
+
+test("selectable heroes only, keyboard search, remove and refill a slot, no duplicate picks", async () => {
+  const fetch = setup();
+  screen.getByText("Loading heroes…");
+  const search = await screen.findByRole("searchbox", {
+    name: "Search heroes",
+  });
+  expect(fetch.mock.calls[0][0]).toBe("/api/heroes");
+  expect(screen.queryByText("Hidden")).toBeNull();
+  expect(
+    screen.getByRole<HTMLButtonElement>("button", { name: "View matchup" })
+      .disabled,
+  ).toBe(true);
+  fireEvent.change(search, { target: { value: "haZe" } });
+  fireEvent.keyDown(search, { key: "Enter" });
+  expect(
+    screen.getByRole<HTMLButtonElement>("button", { name: "Haze" }).disabled,
+  ).toBe(true);
+  expect((search as HTMLInputElement).value).toBe("");
+  fireEvent.click(screen.getByRole("button", { name: /Remove Haze/ }));
+  fireEvent.click(screen.getByRole("button", { name: "Pocket" }));
+  screen.getByRole("button", { name: /slot 1, you: Remove Pocket/ });
+  fireEvent.click(screen.getByText("Reset"));
+  screen.getByText("Pick your hero");
+  expect(fetch).toHaveBeenCalledTimes(1);
+});
+
+test("posts the draft, shows factors, points and all threats in server order by hero ID", async () => {
+  const fetch = setup().mockResolvedValueOnce(Response.json(result));
+  await fill();
+  view();
+  screen.getByText("Calculating matchup…");
+  await screen.findByText("51.2%");
+  const [path, options] = fetch.mock.calls[1];
+  expect(path).toBe("/api/matchup");
+  expect(options?.method).toBe("POST");
+  expect(JSON.parse(String(options?.body))).toEqual(draft);
+  expect(screen.getByRole("status").textContent).toContain("51.2%");
+  screen.getByText("Favors your team");
+  screen.getByText("Favors enemy team");
+  screen.getByText("Your team has better historical matchups.");
+  screen.getByText("+3.0 pp");
+  screen.getByText("−1.0 pp");
+  screen.getByText("Other factors");
+  screen.getByText("−0.8 pp");
+  const rows = screen.getAllByRole("listitem");
+  expect(rows).toHaveLength(6);
+  rows.forEach((row, i) => {
+    within(row).getByText(initialRoster[11 - i].name);
+    within(row).getByText("Reason " + i);
+    expect(Boolean(within(row).queryByText("Counters you"))).toBe(i === 1);
+  });
+  expect(
+    screen.queryByText(
+      /Scoreboard|Community builds|Item recommendations|behind|Power spike/i,
+    ),
+  ).toBeNull();
+});
+
+test.each([
+  ["Amber", "Team0"],
+  ["Sapphire", "Team1"],
+])(
+  "choose your hero and %s, then edit without losing picks",
+  async (label, side) => {
+    const fetch = setup().mockResolvedValueOnce(
+      Response.json({ ...result, side }),
+    );
+    await fill();
+    await choose("Your hero", "Abrams");
+    await choose("Your side", label);
+    view();
+    await screen.findByText("51.2%");
+    expect(JSON.parse(String(fetch.mock.calls[1][1]?.body))).toEqual({
+      ...draft,
+      hero_id: ids[1],
+      side,
+    });
+    screen.getByRole("heading", { name: "Abrams" });
+    fireEvent.click(screen.getByText(/Edit roster/));
+    screen.getByRole("button", { name: /slot 2, you: Remove Abrams/ });
+    screen.getByText(label);
+    screen.getByText("Teams ready");
+  },
+);
+
+test("no factors still shows the remainder and names each unmodeled hero", async () => {
+  setup().mockResolvedValueOnce(
+    Response.json({
+      ...result,
+      factors: [],
+      other: 0.012,
+      warnings: [
+        { code: "unmodeled_pick", hero_id: ids[0], hero_name: "Haze" },
+      ],
+    }),
+  );
+  await fill();
+  view();
+  await screen.findByText(/No single factor/);
+  screen.getByText("+1.2 pp");
+  screen.getByText(/picking Haze/);
+});
+
+test("service down while loading heroes, then retry", async () => {
+  const fetch = vi
+    .fn()
+    .mockRejectedValueOnce(new TypeError("Failed to fetch"))
+    .mockResolvedValueOnce(Response.json(catalog));
+  vi.stubGlobal("fetch", fetch);
+  render(<App />);
+  await screen.findByText(/Start the local API/);
+  fireEvent.click(screen.getByText("Retry"));
+  await screen.findByText("Pick your hero");
+});
+
+test.each([
+  [500, "", /Start the local API/],
+  [
+    503,
+    "Win model unavailable. Place a trained model at models/win_model.json and restart SoulLedger.",
+    /Win model unavailable/,
+  ],
+  [
+    503,
+    "Matchup data unavailable. Check the Deadlock API connection and retry.",
+    /Matchup data unavailable/,
+  ],
+  [400, "Unknown hero IDs", /Invalid roster/],
+  [422, "Invalid field", /Invalid roster/],
+] as const)(
+  "matchup error %s %s keeps roster for retry",
+  async (status, detail, message) => {
+    const fetch = setup()
+      .mockResolvedValueOnce(
+        detail
+          ? Response.json({ detail }, { status })
+          : new Response("", { status }),
+      )
+      .mockResolvedValueOnce(Response.json(result));
+    await fill();
+    view();
+    await screen.findByText(message);
+    fireEvent.click(screen.getByText("Retry"));
+    await screen.findByText("51.2%");
+    expect(fetch.mock.calls[2][1]?.body).toBe(JSON.stringify(draft));
+  },
+);
+
+test("late response cannot replace a newer roster", async () => {
+  let finish!: (response: Response) => void;
+  const old = new Promise<Response>((resolve) => {
+    finish = resolve;
+  });
+  const fetch = setup()
+    .mockReturnValueOnce(old)
+    .mockResolvedValueOnce(Response.json(result));
+  await fill();
+  view();
+  fireEvent.click(screen.getByText(/Edit roster/));
+  expect(fetch.mock.calls[1][1]?.signal?.aborted).toBe(true);
+  fireEvent.click(screen.getByRole("button", { name: /Remove Haze/ }));
+  fireEvent.click(screen.getByRole("button", { name: "Pocket" }));
+  view();
+  await screen.findByText("51.2%");
+  await act(async () =>
+    finish(Response.json({ ...result, win_probability: 0.99 })),
+  );
+  screen.getByText("51.2%");
+  screen.getByRole("heading", { name: "Pocket" });
+});
+
+test("simulated match is separate and keeps the real draft", async () => {
+  setup();
+  fireEvent.click(await screen.findByText("Haze"));
+  fireEvent.click(screen.getByText("Broadcast demo"));
+  screen.getByText(/Simulated data/);
+  screen.getByText("Scoreboard");
+  fireEvent.click(screen.getByText(/← Instant Matchup/));
+  screen.getByRole("button", { name: /Remove Haze/ });
+  expect(screen.queryByText("Scoreboard")).toBeNull();
+});

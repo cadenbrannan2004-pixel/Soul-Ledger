@@ -95,6 +95,7 @@ def _combine(
     model: WinModel,
     own_heroes: list[int],
     names: dict[int, str],
+    rates: list[float],
 ) -> tuple[float, float, list[explain.Factor]]:
     bases, predictions = [], []
     groups = defaultdict(list)
@@ -122,7 +123,11 @@ def _combine(
         elif key == "matchups" and (
             len(group) != len(results) or any(label != text for _, label in group)
         ):
-            text = "Matchup history is uneven, so this is a rough estimate."
+            # One display increment can be a rounding difference.
+            if len(group) == 2 and abs(rates[0] - rates[1]) <= 0.001 + 1e-12:
+                text = explain.describe_matchup(fmean(rates))
+            else:
+                text = "Matchup history is uneven, so this is a rough estimate."
         favors = "your team" if amount > 0 else "enemy team"
         factors.append(explain.Factor(key, text, amount, favors))
     factors.sort(key=lambda f: -abs(f.contribution))
@@ -144,18 +149,25 @@ def predict_matchup(
         for p in drafts[0].players
         if p.hero_id not in model.hero_ids
     ]
-    results = [
-        explain.top_factors(
-            features.snapshot(draft, 0, priors, model_hero_ids=model.hero_ids),
-            # Apply the display threshold only after calibration and averaging.
-            min_contribution=0,
-            team=side,
-            model=model,
-            hero_names=names,
+    results = []
+    rates = []
+    for draft, side in zip(drafts, sides, strict=True):
+        vector = features.snapshot(draft, 0, priors, model_hero_ids=model.hero_ids)
+        if (rate := vector["counter_rate"]) is not None:
+            rates.append(rate if side == "Team0" else 1 - rate)
+        results.append(
+            explain.top_factors(
+                vector,
+                # Apply the display threshold only after calibration and averaging.
+                min_contribution=0,
+                team=side,
+                model=model,
+                hero_names=names,
+            )
         )
-        for draft, side in zip(drafts, sides, strict=True)
-    ]
-    base, probability, factors = _combine(results, model, request.your_team, names)
+    base, probability, factors = _combine(
+        results, model, request.your_team, names, rates
+    )
     return MatchupResponse(
         side=request.side,
         win_probability=probability,

@@ -22,13 +22,16 @@ check-bible:
 
 check: lint test check-bible web-lint web-test web-build
 
-.PHONY: web-dev web-assets web-lint web-test web-build
+.PHONY: web-dev web-assets web-types web-lint web-test web-build
 
 web-dev:
 	npm --prefix web run dev
 
 web-assets:
 	$(PYTHON) scripts/snapshot_assets.py
+
+web-types:
+	$(PYTHON) -c 'import json; from soulledger.service.app import app; print(json.dumps(app.openapi()))' | npx --yes openapi-typescript@7.10.1 -o web/src/schema.d.ts
 
 web-lint:
 	npm --prefix web run lint

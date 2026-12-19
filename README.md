@@ -20,12 +20,37 @@ npm ci --prefix web
 
 ## Try the Live Companion
 
-Run `make web-dev` from the repository root and open the localhost URL printed by Vite
-(usually http://localhost:5173). Click a portrait to replace a hero, choose **Your hero**
-and click **View matchup**. Or select **Live match** and enter a positive match ID.
-Both routes use simulated stats and example Build IDs. No backend or API key is needed.
-The browser loads artwork from the asset CDN and uses a local fallback if unavailable.
-Stop the server with Ctrl+C.
+Instant Matchup uses the local service and a trained `models/win_model.json`.
+This branch still needs a local model. A fresh clone can load heroes but the
+prediction endpoint returns 503 until you add the model and restart the service.
+See [Train the win model](#train-the-win-model) if you need to build one.
+
+After setup, open two terminals at the repository root. Start the API in the first.
+
+```bash
+.venv/bin/python -m uvicorn soulledger.service.app:app --host 127.0.0.1
+```
+
+Start the web app in the second.
+
+```bash
+make web-dev
+```
+
+Open the localhost URL printed by Vite (usually http://localhost:5173).
+Vite forwards `/api` requests to port 8000. The first run needs the Deadlock API
+for game assets and matchup history.
+
+1. Pick your hero first, then five teammates and six enemies. Click a portrait
+   or type in **Search** and press Enter for the first available match.
+   Select an empty slot to fill it next, or a filled slot to replace that hero.
+2. Check **Your hero** and **Your side**. Leave **I don't know** selected to
+   average Amber and Sapphire predictions.
+3. Choose **View matchup** for your team's win probability, the factors behind
+   it and the six threats to your hero. **Edit roster** and **Retry** keep your picks.
+
+**Broadcast demo** opens a separate simulated dashboard. The live match finder
+is still planned. Stop both processes with Ctrl+C.
 
 ## Run the local API
 
@@ -133,6 +158,7 @@ and weighting rules.
 
 ```bash
 make check        # Python checks, Bible sync, web type check, tests and build
+make web-types    # regenerate TypeScript API types from the local FastAPI schema
 make web-assets   # refresh the committed demo catalog from the API (online)
 make format       # auto-fix formatting and lint issues
 make sync-bible   # regenerate the live status in docs/BIBLE.md
