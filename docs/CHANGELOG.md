@@ -35,6 +35,9 @@ Do not edit between the markers.
 
 ### Milestone 4: Live In-Game Companion Web App
 
+- Bundled the calibrated M2-8 win model and its evaluation report (ADR-013).
+  Fresh clones can predict after setup and the first API fetch. Added a
+  draft prediction test, model recovery instructions and a retraining guide.
 - M4-6: connected Instant Matchup to the local service. Pick twelve heroes
   by portrait or keyboard, choose your hero and optionally your side, then
   see draft win probability, factors, warnings and ranked threats. Stalled

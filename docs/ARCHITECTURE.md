@@ -461,7 +461,7 @@ split, one label and one draft. Neither training nor evaluation depends on Parqu
 row order.
 
 `WinModel.load().predict(vector)` returns the calibrated Team0 probability.
-The git-ignored `models/win_model.json` contains the native booster text with the
+The tracked `models/win_model.json` contains the native booster text with the
 ordered feature names, pinned `hero_ids`, and the intercept and slope for
 `sigmoid(intercept + slope * raw_score)`. Prediction rejects a different feature set.
 At inference, pass `model_hero_ids=model.hero_ids` to `features.snapshot` to
@@ -649,6 +649,28 @@ against 73.1% observed across 12,582 rows.
 
 [Draft at 0:00](calibration/draft.png) · [Early at minutes 1–9](calibration/early.png) ·
 [Mid at 10–24](calibration/mid.png) · [Late at 25+](calibration/late.png)
+
+### Bundled model files
+
+Git pairs the [M2-8 model](#multi-day-retrain-m2-8) with its evaluation
+report ([ADR-013](DECISIONS.md#adr-013-ship-the-win-model-in-git)).
+The 348-tree booster uses 44 hero columns. Its training window covers
+Normal matches from Dec 11 to Dec 18, 2026 UTC, with the chronological
+split above. The draft scores assume a known side. Later patches may change
+hero balance and calibration even when the feature names still match.
+
+| File | SHA-256 |
+|---|---|
+| `models/win_model.json` | `d4e6d2db3235d696e2dfccc3ba8fd41506627e72892066fb56b145f0340a6d0d` |
+| `models/win_model.metrics.json` | `aa1ef9eda5d3c4a8dbcb7098103c9e455e61f0cf8d3fbc36ca130631f0b3eff0` |
+
+The service only reads the model. The metrics support evaluation and
+plotting. The trainer also writes `win_model.draft.json` and
+`win_model.draft.metrics.json` for the refitted M2-3 comparison. Neither
+is needed at runtime. Git preserves the bytes of both tracked files and
+ignores other training outputs. An offline smoke test runs a draft through
+`WinModel.load()` and `predict` on every CI run. Follow the
+[retraining procedure](../README.md#train-the-win-model) to replace the pair.
 
 ### Win probability explanations (M2-5)
 
@@ -1016,8 +1038,8 @@ Rank by absolute change, fold changes below 0.005 into `other`, and show
 `base_probability + sum(f.contribution for f in factors) + other = win_probability`.
 
 The health check describes startup only. A missing or invalid model leaves catalog
-routes available and returns 503 on matchup until the file is installed
-and the service restarted. The first matchup for a UTC day loads the
+routes available and returns 503 on matchup until the tracked file is
+restored from Git and the service restarted. The first matchup for a UTC day loads the
 preceding 14 complete days of counter and synergy stats. Validate both
 tables before caching. A failed fetch, invalid table or table with no
 games returns 503 and the next request can retry. Missing individual pairs
@@ -1109,7 +1131,7 @@ available without the service. M4-14 will add a real live match finder.
 | Folder | Role |
 |---|---|
 | `data/raw/`, `data/processed/`, `data/cache/` | Local data and the API response cache, git-ignored |
-| `models/` | Trained model artifacts |
+| `models/` | Bundled win model and metrics, plus ignored local training outputs |
 | `notebooks/` | Exploration; nothing here is imported by the package |
 
 ## Tooling

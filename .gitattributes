@@ -1,0 +1,3 @@
+# Preserve the exact training outputs. The booster is a single long JSON line.
+models/win_model.json -text -diff
+models/win_model.metrics.json -text

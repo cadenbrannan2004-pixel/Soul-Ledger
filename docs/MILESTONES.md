@@ -172,6 +172,8 @@ every game phase, and every prediction comes with its top factors and a threat r
   - Done when: the retrain beats the previous model with neutral kills missing on
     per-row log loss for the newest matches. Report the refitted baseline and phase calibration.
   - Notes: see the [multi-day evaluation](ARCHITECTURE.md#multi-day-retrain-m2-8).
+    Git includes the [model and report](ARCHITECTURE.md#bundled-model-files).
+    Follow the [retraining procedure](../README.md#train-the-win-model) for updates.
     The owner confirmed one model from draft onward. Keep validation-based early
     stopping with a 1,000-tree cap.
 
@@ -225,8 +227,8 @@ builds, with the delay labeled.
     their average, changing hero catalogs, invalid rosters and unavailable data.
   - Notes: [ADR-012](DECISIONS.md#adr-012-hero-select-predictions-with-an-unknown-side)
     covers calibration and averaging. Show `unmodeled_pick` warnings for heroes
-    outside training. The owner chose to include the model in the repository
-    in a separate change after M4-6.
+    outside training. The service loads the bundled model on startup
+    ([ADR-013](DECISIONS.md#adr-013-ship-the-win-model-in-git)).
     M4-13 adds recommendations after M3-3 and M3-4.
 - [ ] **M4-3** `api`: Live adapter for active matches and the SSE stream
   - Goal: `soulledger.service.live` follows one match, keeps its match state current, reports the
@@ -284,7 +286,7 @@ builds, with the delay labeled.
   - Done when: offline component tests cover the picker, results, warnings,
     empty factors, errors, retries and stale responses.
   - Notes: [Run the companion](../README.md#try-the-live-companion) with the
-    local API. Vite proxies `/api`. The simulated dashboard is a separate demo.
+    local API and bundled model. Vite proxies `/api`. The simulated dashboard is a separate demo.
     M4-14 covers live match selection.
 - [ ] **M4-7** `ui`: Dual-team live scoreboard with Creep Score and hidden farm stats
   - Goal: both teams' CS, CS/min, denies, neutral souls, soul difference against your lane

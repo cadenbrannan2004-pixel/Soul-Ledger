@@ -115,7 +115,7 @@ def matchup(body: MatchupRequest, request: Request) -> MatchupResponse:
     if model is None:
         raise HTTPException(
             503,
-            "Win model unavailable. Place a trained model at models/win_model.json and restart SoulLedger.",
+            "Win model unavailable. Restore models/win_model.json from Git and restart SoulLedger.",
         )
     # Serialize cold cache fills and access to the shared booster for this local user.
     with request.state.matchup_lock:

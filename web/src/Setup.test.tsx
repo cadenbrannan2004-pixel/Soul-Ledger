@@ -233,8 +233,8 @@ test.each([
   [500, "", /Start the local API/],
   [
     503,
-    "Win model unavailable. Place a trained model at models/win_model.json and restart SoulLedger.",
-    /Win model unavailable/,
+    "Win model unavailable. Restore models/win_model.json from Git and restart SoulLedger.",
+    /Restore models\/win_model.json from Git/,
   ],
   [
     503,
