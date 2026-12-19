@@ -399,10 +399,11 @@ sort in order, and combines them with DuckDB. Replays fetch `start_time` as Unix
 seconds, because DuckDB 2 needs `pytz` to return `TIMESTAMPTZ` to Python.
 
 Use one asset catalog per run and M2-1 priors keyed to each match's UTC start day.
-`snapshot()` rejects roster heroes outside the catalog, which serving relies on. The
-builder instead skips such matches and counts them as `skipped_unknown_heroes` in the
-sidecar. The JSON sidecar stores the
-ordered `hero_ids` so serving can reproduce the same columns.
+Training calls `snapshot()` without `model_hero_ids`, so it rejects roster heroes
+outside the selectable catalog. The builder skips these matches before taking
+snapshots and counts them as `skipped_unknown_heroes` in the JSON sidecar.
+The sidecar stores the ordered `hero_ids` for training. Serving passes the
+trained list as `model_hero_ids` and validates the roster against current assets.
 Snapshot at draft and every 60 seconds while `t < duration_s - 60`. This drops the
 entire last minute, including the final sample at match end. The minute grid
 captures events between samples. Sample ages and `at_sample` tell the model how
@@ -465,6 +466,9 @@ ordered feature names, pinned `hero_ids`, and the intercept and slope for
 `sigmoid(intercept + slope * raw_score)`. Prediction rejects a different feature set.
 At inference, pass `model_hero_ids=model.hero_ids` to `features.snapshot` to
 keep the trained columns even when today's selectable heroes change.
+Both save and load require native booster text, an integer hero list, a finite
+intercept and a finite positive slope. Platt fitting is unconstrained, so a
+flat or inverted fit fails validation before it can replace a saved model.
 The adjacent `win_model.metrics.json` holds validation and test scores plus the
 phase bins used by `scripts/plot_calibration.py`.
 
@@ -1000,12 +1004,17 @@ and complement the result. Given player-relative raw base and score
 by `(P - B) / (s - b)`. Near zero net change use `slope × B × (1 - B)`.
 With no side specified, average both probabilities, bases and contributions
 by key ([ADR-012](DECISIONS.md#adr-012-hero-select-predictions-with-an-unknown-side)).
-Use neutral wording when sides disagree about a standout pick or matchup rate.
+Average each picked hero's signed contribution in probability units before
+choosing standout names with `explain.describe_picks`. Include individual
+contributions even if the group cancels on one side. When only one side
+shows a matchup factor, say so and leave the hidden side's amount in
+`other`. Quote a percentage only when both displayed rates agree or the
+player supplied a side.
 Rank by absolute change, fold changes below 0.005 into `other`, and show
 `favors` with each factor. The result satisfies
 `base_probability + sum(f.contribution for f in factors) + other = win_probability`.
 
-The health check describes startup only. A missing model leaves catalog
+The health check describes startup only. A missing or invalid model leaves catalog
 routes available and returns 503 on matchup until the file is installed
 and the service restarted. The first matchup for a UTC day loads the
 preceding 14 complete days of counter and synergy stats. Validate both

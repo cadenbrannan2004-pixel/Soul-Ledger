@@ -9,6 +9,7 @@ from pathlib import Path
 import duckdb
 import lightgbm as lgb
 import numpy as np
+from pydantic import BaseModel, ConfigDict, Field, PositiveFloat
 
 from soulledger import baseline, config
 from soulledger.features import OBJECTIVES
@@ -46,6 +47,18 @@ def feature_names(heroes: list[int]) -> list[str]:
     ]
 
 
+class _ModelFile(BaseModel):
+    """Shared by save and load. Unconstrained Platt fitting can yield a nonpositive slope."""
+
+    model_config = ConfigDict(
+        strict=True, extra="forbid", allow_inf_nan=False, hide_input_in_errors=True
+    )
+    booster: str = Field(min_length=1)
+    hero_ids: list[int] = Field(min_length=1)
+    intercept: float
+    slope: PositiveFloat
+
+
 @dataclass
 class WinModel:
     booster: lgb.Booster
@@ -72,27 +85,25 @@ class WinModel:
         return float(self.probabilities(self.ordered_row(vector))[0])
 
     def save(self, path: Path) -> None:
-        path.parent.mkdir(parents=True, exist_ok=True)
-        # Native LightGBM text includes the ordered feature names.
-        path.write_text(
-            json.dumps(
-                {
-                    "booster": self.booster.model_to_string(),
-                    "hero_ids": self.hero_ids,
-                    "intercept": self.intercept,
-                    "slope": self.slope,
-                }
-            )
-            + "\n"
+        data = _ModelFile(
+            booster=self.booster.model_to_string(),
+            hero_ids=self.hero_ids,
+            intercept=self.intercept,
+            slope=self.slope,
         )
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(data.model_dump_json() + "\n")
 
     @classmethod
     def load(cls, path: Path = MODEL_PATH) -> "WinModel":
-        data = json.loads(path.read_text())
-        booster = lgb.Booster(model_str=data.pop("booster"))
-        if booster.feature_name() != feature_names(data["hero_ids"]):
+        data = _ModelFile.model_validate_json(path.read_bytes())
+        try:
+            booster = lgb.Booster(model_str=data.booster)
+        except lgb.basic.LightGBMError as exc:
+            raise ValueError("Invalid win model booster") from exc
+        if booster.feature_name() != feature_names(data.hero_ids):
             raise ValueError("Model features disagree with the pinned catalog")
-        return cls(booster, **data)
+        return cls(booster, data.hero_ids, data.intercept, data.slope)
 
 
 def _read(path: Path, split: str, names: list[str]):

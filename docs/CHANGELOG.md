@@ -37,8 +37,10 @@ Do not edit between the markers.
 - M4-2: moved the local routes under `/api` and added `POST /api/matchup`
   for hero-select win probability, calibrated factors and six enemy threats.
   Omit the side to average both assignments. Picks outside the trained hero
-  list get named warnings. Missing models and unavailable matchup tables
-  return 503. M4-13 tracks item plans and ranked builds after Milestone 3.
+  list get named warnings. Unknown-side explanations select standout heroes
+  from their averaged contributions. Missing or invalid models and unavailable
+  matchup tables return 503. Save and load both reject invalid calibration.
+  M4-13 tracks item plans and ranked builds after Milestone 3.
 - M4-1: added a local FastAPI service with health, hero and item endpoints
   and typed OpenAPI responses. Startup refreshes assets after 24 hours or
   on demand and keeps the last good copy on outages or invalid responses.

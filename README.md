@@ -79,7 +79,7 @@ A contribution of 0.01 means one percentage point.
 Each `unmodeled_pick` warning names a hero whose pick effect the model
 cannot score. Their matchup history still counts when available.
 Malformed requests return 422 and invalid rosters return 400. A missing
-model returns 503 with restart instructions. The first prediction each UTC
+or invalid model returns 503 with restart instructions. The first prediction each UTC
 day may need the Deadlock API to fetch matchup and synergy data. If that
 fails, retry the request when the API recovers.
 

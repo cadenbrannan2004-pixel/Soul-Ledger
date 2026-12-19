@@ -1,7 +1,7 @@
 """Hero-select predictions from the player's perspective."""
 
 from collections import defaultdict
-from dataclasses import dataclass, replace
+from dataclasses import dataclass
 from math import fsum
 from statistics import fmean
 from typing import Annotated, Literal
@@ -91,32 +91,40 @@ def _probability_scale(
 
 
 def _combine(
-    results: list[explain.Explanation], model: WinModel
+    results: list[explain.Explanation],
+    model: WinModel,
+    own_heroes: list[int],
+    names: dict[int, str],
 ) -> tuple[float, float, list[explain.Factor]]:
     bases, predictions = [], []
     groups = defaultdict(list)
+    picked = defaultdict(float)
     for result in results:
         base, prediction, scale = _probability_scale(model, result)
         bases.append(base)
         predictions.append(prediction)
+        weight = scale / len(results)
+        # Keep individual picks even if their group nets to zero on this side.
+        for hero, value in result.pick_contributions.items():
+            picked[hero] += value * weight
         for factor in result.factors:
-            groups[factor.key].append(
-                replace(factor, contribution=factor.contribution * scale)
-            )
+            groups[factor.key].append((factor.contribution * weight, factor.text))
 
     factors = []
     for key, group in groups.items():
         # A reason hidden on one side stays in that side's remainder.
-        amount = fsum(f.contribution for f in group) / len(results)
+        amount = fsum(value for value, _ in group)
         if abs(amount) < MIN_PROBABILITY_CHANGE:
             continue
-        text = group[0].text
-        if any(f.text != text for f in group):
-            # Side-specific standout picks or directional rates can disagree.
-            text = {
-                "picks": "The hero picks are mixed.",
-                "matchups": "Historical win rates differ across these matchups.",
-            }[key]
+        text = group[0][1]
+        if key == "picks":
+            text = explain.describe_picks(picked, amount, own_heroes, names)
+        elif key == "matchups":
+            # Don't present a single directional rate as a two-sided average.
+            if len(group) != len(results):
+                text = "Only one side shows a matchup signal."
+            elif any(label != text for _, label in group):
+                text = "Historical matchup rates vary by side."
         favors = "your team" if amount > 0 else "enemy team"
         factors.append(explain.Factor(key, text, amount, favors))
     factors.sort(key=lambda f: -abs(f.contribution))
@@ -149,7 +157,7 @@ def predict_matchup(
         )
         for draft, side in zip(drafts, sides, strict=True)
     ]
-    base, probability, factors = _combine(results, model)
+    base, probability, factors = _combine(results, model, request.your_team, names)
     return MatchupResponse(
         side=request.side,
         win_probability=probability,

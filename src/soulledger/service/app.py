@@ -8,7 +8,6 @@ from time import time
 from typing import Literal
 
 from fastapi import FastAPI, HTTPException, Request
-from lightgbm.basic import LightGBMError
 
 from soulledger import config
 from soulledger.api import DeadlockAPIClient, DeadlockAPIError
@@ -49,7 +48,7 @@ async def lifespan(app: FastAPI):
             assets = None
         try:
             model = WinModel.load()
-        except (OSError, ValueError, KeyError, TypeError, LightGBMError) as exc:
+        except (OSError, ValueError) as exc:
             logger.warning("Could not load win model: %s", exc)
             model = None
         yield {

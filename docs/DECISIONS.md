@@ -425,9 +425,20 @@ their size, using the sigmoid derivative when the net raw change is zero.
 For an unknown side, give each assignment half weight and combine factors
 by key before filtering small contributions. Keep the remainder in `other`.
 
+Average each picked hero's signed contribution using the same calibration
+and side weights as the picks group. Then apply the usual standout rules
+to those averages and the full group total, which includes unpicked heroes.
+This preserves a clear standout even when the two assignments name
+different heroes. Keep the mixed wording when no pick qualifies.
+
 ### Consequences
 
 The endpoint reports additive probability changes for either input mode.
 These explain how the model reached the displayed number. They do not
 estimate the effect of swapping a hero. An unknown side takes two booster
 evaluations but shares one set of priors and one threat ranking.
+
+On 100 distinct twelve-player rosters from `/v1/matches/active` on
+2026-12-19, 91 unknown-side predictions displayed a picks factor.
+Comparing the two descriptions gave mixed wording in 67 of those 91.
+Selecting names from averaged hero contributions reduced that to 13 of 91.

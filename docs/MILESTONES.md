@@ -250,6 +250,9 @@ builds, with the delay labeled.
     Gaps over 15 game seconds already trigger a new baseline.
     Keep one shared live-match object per match in a single server process.
     The detector and alert history need to survive browser reconnects (M4-4).
+    Coordinate shared `DeadlockAPIClient` and `features._rates` access with
+    `matchup_lock`. Their mutable state is not thread-safe. Release the lock
+    before waiting for the next stream event.
 - [ ] **M4-4** `api`: Live state endpoint
   - Goal: push the live match state, win probability, threats, alerts and items to the browser
     (SSE or WebSocket).
@@ -258,7 +261,9 @@ builds, with the delay labeled.
     new alerts only, so keep the alert history for that match and hero and
     resend it on browser refresh or late join. Store both in M4-3's shared
     live-match object. Run a single server process while that state is in
-    memory. Test a browser reconnect.
+    memory. Test a browser reconnect. Use `matchup_lock` when sharing
+    `DeadlockAPIClient` or `features._rates` with the matchup endpoint.
+    Neither protects its mutable state from concurrent updates.
     Optional toolkit: `sse-starlette` for FastAPI `EventSourceResponse`.
 - [x] **M4-5** `ui`: React and TypeScript web app scaffold
   - Goal: a React and TypeScript app in `web/` built with Vite, with lint and

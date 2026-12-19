@@ -13,6 +13,9 @@ from soulledger.api import DeadlockAPIClient
 from soulledger.service import app as service
 from soulledger.train_win_model import WinModel, feature_names
 
+# Keep the file parser available for corrupt fixtures while blocking default loads.
+read_model_file = WinModel.load
+
 
 @pytest.fixture(autouse=True)
 def load_model(monkeypatch):
@@ -450,8 +453,7 @@ def test_invalid_matchup_skips_analytics(upstream, roster, change, status, messa
         assert upstream.call_count == 3
 
 
-def test_missing_model_keeps_catalog_available(upstream, roster, load_model):
-    load_model.side_effect = FileNotFoundError()
+def _assert_model_unavailable(upstream, roster):
     with TestClient(service.app) as client:
         assert client.get("/api/health").json() == {
             "status": "degraded",
@@ -465,6 +467,52 @@ def test_missing_model_keeps_catalog_available(upstream, roster, load_model):
         assert "models/win_model.json" in response.json()["detail"]
         assert "restart" in response.json()["detail"]
         assert upstream.call_count == 3
+
+
+def test_missing_model_keeps_catalog_available(upstream, roster, load_model):
+    load_model.side_effect = FileNotFoundError()
+    _assert_model_unavailable(upstream, roster)
+
+
+@pytest.mark.parametrize(
+    "bad",
+    [
+        None,
+        123,
+        "hello",
+        {"booster": 1},
+        {"booster": ""},
+        {"intercept": None},
+        {"intercept": "0"},
+        {"intercept": float("inf")},
+        {"slope": None},
+        {"slope": "1"},
+        {"slope": True},
+        {"slope": float("nan")},
+        {"slope": 0},
+        {"slope": -1},
+        {"hero_ids": {str(i): i for i in range(1, 14)}},
+        {"hero_ids": list(map(str, range(1, 14)))},
+    ],
+)
+def test_corrupt_model_degrades_startup(
+    upstream, roster, load_model, tmp_path, monkeypatch, bad
+):
+    # Keep the real file parser. Invalid metadata must fail before native loading.
+    model = load_model.return_value
+    native = Mock(return_value=model.booster)
+    monkeypatch.setattr("lightgbm.Booster", native)
+    data = {
+        "booster": "fixture",
+        "hero_ids": model.hero_ids,
+        "intercept": 0,
+        "slope": 1,
+    }
+    path = tmp_path / "win.json"
+    path.write_text(json.dumps(data | bad if isinstance(bad, dict) else bad))
+    load_model.side_effect = partial(read_model_file, path)
+    _assert_model_unavailable(upstream, roster)
+    native.assert_not_called()
 
 
 @pytest.mark.parametrize(
@@ -525,3 +573,109 @@ def test_empty_synergy_table_can_be_retried(upstream, catalog, roster):
         catalog[path] = good
         assert client.post("/api/matchup", json=roster).status_code == 200
     assert upstream.call_count == 6  # Reused counters on retry.
+
+
+@pytest.fixture
+def contributions(load_model):
+    """Supply raw Team0 contributions for each successive side assignment."""
+    model = load_model.return_value
+    model.intercept = 0
+    model.slope = 1
+    names = model.booster.feature_name()
+
+    def set_parts(*sides):
+        model.booster.predict.side_effect = [
+            np.array([[*(values.get(name, 0) for name in names), 0.0]])
+            for values in sides
+        ]
+
+    return set_parts
+
+
+def test_small_raw_factors_survive_until_probability_filter(
+    upstream, roster, contributions
+):
+    # The first side falls below 0.02 raw. It takes both to clear 0.005.
+    contributions({"hero_1": 0.019}, {"hero_1": -0.023})
+    with TestClient(service.app) as client:
+        response = client.post("/api/matchup", json=roster)
+    (factor,) = response.json()["factors"]
+    assert factor["key"] == "picks"
+    assert factor["contribution"] > 0.005
+
+
+def test_combined_factors_sorted_by_absolute_change(upstream, roster, contributions):
+    # The leading pick effects mostly cancel. The matchup effects reinforce.
+    contributions(
+        {"hero_1": 0.6, "counter_rate": -0.2}, {"hero_1": 0.4, "counter_rate": 0.4}
+    )
+    with TestClient(service.app) as client:
+        factors = client.post("/api/matchup", json=roster).json()["factors"]
+    assert [f["key"] for f in factors] == ["matchups", "picks"]
+    assert -factors[0]["contribution"] > factors[1]["contribution"] > 0
+
+
+def test_unknown_side_names_averaged_standouts(upstream, roster, contributions):
+    # Hero 1 leads on one side and Hero 2 on the other. Both trail Hero 7 on average.
+    contributions({"hero_1": 0.6, "hero_7": 0.5}, {"hero_2": -0.7, "hero_7": -0.5})
+    with TestClient(service.app) as client:
+        (factor,) = client.post("/api/matchup", json=roster).json()["factors"]
+    assert (
+        factor["text"]
+        == "Hero 7 (enemy team) and Hero 2 (your team) stand out among the picks."
+    )
+    assert factor["favors"] == "your team"
+
+
+def test_unknown_side_keeps_mixed_when_strongest_pick_opposes_the_average(
+    upstream, roster, contributions
+):
+    contributions({"hero_1": 0.6, "hero_7": -0.4}, {"hero_2": -0.6, "hero_7": 0.4})
+    with TestClient(service.app) as client:
+        (factor,) = client.post("/api/matchup", json=roster).json()["factors"]
+    assert factor["text"] == "The hero picks are mixed."
+    assert factor["contribution"] > 0
+
+
+def test_unknown_side_weights_heroes_even_when_pick_group_cancels(
+    upstream, roster, contributions
+):
+    # Team0's large score compresses its Hero 1 effect after calibration.
+    # Team1's picks cancel as a group but make Hero 7 the net standout.
+    contributions({"hero_1": 2, "time_s": 8}, {"hero_1": 0.4, "hero_7": -0.4})
+    with TestClient(service.app) as client:
+        (factor,) = client.post("/api/matchup", json=roster).json()["factors"]
+    assert factor["text"] == "Hero 7 (enemy team) stands out among the picks."
+    assert factor["contribution"] == pytest.approx((1 / (1 + np.exp(-10)) - 0.5) / 10)
+
+
+def test_unknown_side_does_not_quote_a_one_sided_rate(
+    upstream, catalog, roster, contributions
+):
+    counters = catalog["/v1/analytics/hero-counter-stats"]
+    counters[0]["wins"] = 520  # Averages 51% with (1, 8).
+    counters[1]["wins"] = 500  # Reverse direction ties at 50%.
+    contributions({"counter_rate": 0.4}, {"counter_rate": -0.2})
+    with TestClient(service.app) as client:
+        body = client.post("/api/matchup", json=roster).json()
+    (factor,) = body["factors"]
+    assert factor["key"] == "matchups"
+    assert "51.0%" not in factor["text"]
+    total = body["base_probability"] + factor["contribution"] + body["other"]
+    assert total == pytest.approx(body["win_probability"])
+
+
+def test_reject_unexpected_matchup_field(upstream, roster):
+    with TestClient(service.app) as client:
+        response = client.post("/api/matchup", json=roster | {"sied": "Team1"})
+    assert response.status_code == 422
+    assert response.json()["detail"][0]["loc"] == ["body", "sied"]
+    assert upstream.call_count == 3
+
+
+def test_reject_boolean_in_pair_stats(upstream, catalog, roster):
+    catalog["/v1/analytics/hero-counter-stats"][0]["wins"] = True
+    with TestClient(service.app) as client:
+        response = client.post("/api/matchup", json=roster)
+    assert response.status_code == 503
+    assert "Matchup data unavailable" in response.json()["detail"]

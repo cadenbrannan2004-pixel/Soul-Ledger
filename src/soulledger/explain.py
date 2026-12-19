@@ -1,6 +1,6 @@
 """Grouped LightGBM contributions in the chosen team's uncalibrated log odds."""
 
-from collections.abc import Mapping
+from collections.abc import Collection, Mapping
 from dataclasses import dataclass
 from math import fsum, isfinite
 from typing import Literal
@@ -27,6 +27,8 @@ class Explanation:
     factors: tuple[Factor, ...]
     other: float
     raw_score: float
+    # Picked heroes only, even when the group cancels.
+    pick_contributions: dict[int, float]
     scale: str = "raw_log_odds"
 
 
@@ -74,25 +76,24 @@ def _groups(heroes: list[int]) -> dict[str, tuple[str, ...]]:
     }
 
 
-def _picks(
-    picked: list[tuple[float, int, float]],
+def describe_picks(
+    picked: Mapping[int, float],
     amount: float,
-    side: int,
+    own_heroes: Collection[int],
     hero_names: Mapping[int, str],
 ) -> str:
     # Unpicked heroes still count toward amount and can reverse its sign.
     mixed = "The hero picks are mixed."
-    if fsum(value for value, _, _ in picked) * amount <= 0:
+    if fsum(picked.values()) * amount <= 0:
         return mixed
     opposing = max(
-        (abs(value) for value, _, _ in picked if value * amount < 0), default=0
+        (abs(value) for value in picked.values() if value * amount < 0), default=0
     )
     names = []
-    own_pick = 1 if side == 0 else -1
-    for value, hero, pick in sorted(picked, key=lambda p: -abs(p[0])):
+    for hero, value in sorted(picked.items(), key=lambda p: -abs(p[1])):
         if value * amount <= 0 or abs(value) < opposing:
             continue
-        team = "your team" if pick == own_pick else "enemy team"
+        team = "your team" if hero in own_heroes else "enemy team"
         names.append(f"{hero_names.get(hero, f'Hero {hero}')} ({team})")
         if len(names) == 2:
             break
@@ -178,6 +179,11 @@ def top_factors(
         parts = -parts
     # LightGBM appends the expected raw score after the feature contributions.
     contributions = dict(zip(model.booster.feature_name(), parts[:-1], strict=True))
+    picked = {
+        hero: contributions[f"hero_{hero}"]
+        for hero in model.hero_ids
+        if snapshot[f"hero_{hero}"] in (-1, 1)
+    }
     factors = []
     hidden = []
     for key, columns in _groups(model.hero_ids).items():
@@ -193,12 +199,9 @@ def top_factors(
             hidden.append(amount)
             continue
         if key == "picks":
-            picked = [
-                (contributions[c], hero, pick)
-                for c, hero, pick in zip(columns, model.hero_ids, values, strict=True)
-                if pick in (-1, 1)
-            ]
-            text = _picks(picked, amount, side, hero_names or {})
+            own_pick = 1 if side == 0 else -1
+            own = {h for h in picked if snapshot[f"hero_{h}"] == own_pick}
+            text = describe_picks(picked, amount, own, hero_names or {})
         else:
             text = _describe(key, values, side)
         if text:
@@ -209,5 +212,10 @@ def top_factors(
     factors.sort(key=lambda f: abs(f.contribution), reverse=True)
     hidden.extend(f.contribution for f in factors[limit:])
     return Explanation(
-        team, float(parts[-1]), tuple(factors[:limit]), fsum(hidden), fsum(parts)
+        team,
+        float(parts[-1]),
+        tuple(factors[:limit]),
+        fsum(hidden),
+        fsum(parts),
+        picked,
     )

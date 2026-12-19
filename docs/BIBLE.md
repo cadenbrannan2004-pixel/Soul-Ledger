@@ -146,18 +146,18 @@ hand. CI fails if it is stale.
 | `src/soulledger/baseline.py` | 220 | implemented |
 | `src/soulledger/config.py` | 16 | implemented |
 | `src/soulledger/dataset.py` | 212 | implemented |
-| `src/soulledger/explain.py` | 190 | implemented |
+| `src/soulledger/explain.py` | 198 | implemented |
 | `src/soulledger/features.py` | 226 | implemented |
 | `src/soulledger/ingest.py` | 174 | implemented |
 | `src/soulledger/recommender.py` | 0 | stub |
 | `src/soulledger/service/__init__.py` | 0 | stub |
-| `src/soulledger/service/app.py` | 112 | implemented |
+| `src/soulledger/service/app.py` | 111 | implemented |
 | `src/soulledger/service/live.py` | 0 | stub |
-| `src/soulledger/service/matchup.py` | 139 | implemented |
+| `src/soulledger/service/matchup.py` | 147 | implemented |
 | `src/soulledger/spikes.py` | 149 | implemented |
 | `src/soulledger/threats.py` | 147 | implemented |
 | `src/soulledger/timeline.py` | 179 | implemented |
-| `src/soulledger/train_win_model.py` | 256 | implemented |
+| `src/soulledger/train_win_model.py` | 264 | implemented |
 
 19 modules: 15 implemented, 4 stub. Lines are non-empty lines.
 
@@ -175,15 +175,15 @@ hand. CI fails if it is stale.
 | `tests/test_features.py` | 10 |
 | `tests/test_ingest.py` | 10 |
 | `tests/test_probe_live_api.py` | 13 |
-| `tests/test_service.py` | 17 |
+| `tests/test_service.py` | 26 |
 | `tests/test_snapshot_assets.py` | 1 |
 | `tests/test_spikes.py` | 17 |
 | `tests/test_sync_bible.py` | 24 |
 | `tests/test_threats.py` | 12 |
 | `tests/test_timeline.py` | 14 |
-| `tests/test_train_win_model.py` | 6 |
+| `tests/test_train_win_model.py` | 7 |
 
-203 tests in 17 files.
+213 tests in 17 files.
 
 ### Milestone progress (`docs/MILESTONES.md`)
 
