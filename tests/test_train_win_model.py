@@ -1,6 +1,7 @@
 """Offline win model checks with shuffled, unequal-length games."""
 
 import json
+from unittest.mock import Mock
 
 import duckdb
 import numpy as np
@@ -151,3 +152,13 @@ def test_reject_split_overlap(games, tmp_path):
     write, _ = games
     with pytest.raises(ValueError, match="one split"):
         train(write(overlap=True), tmp_path / "win.json")
+
+
+@pytest.mark.parametrize("slope", [0, -1, float("nan")])
+def test_invalid_fit_cannot_replace_saved_model(tmp_path, slope):
+    path = tmp_path / "win.json"
+    path.write_text("previous model")
+    model = WinModel(Mock(model_to_string=lambda: "fixture"), [1], 0, slope)
+    with pytest.raises(ValueError, match="slope"):
+        model.save(path)
+    assert path.read_text() == "previous model"

@@ -1,7 +1,7 @@
 """Team-0 features from a point-in-time state and pre-match reference data."""
 
 from collections import Counter
-from collections.abc import Iterable, Mapping
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from functools import lru_cache
 from itertools import combinations, product
@@ -55,7 +55,7 @@ def _rates(base_url: str, cache_dir: Path, midnight: int) -> _RateEntry:
 
 
 def _fetch_rates(
-    client: DeadlockAPIClient, midnight: int
+    client: DeadlockAPIClient, midnight: int, require_data: bool
 ) -> tuple[Rates, Rates, PairCounts, HeroRates, Rates]:
     filters = analytics.Filters(
         min_unix_timestamp=midnight - 14 * analytics.DAY,
@@ -66,7 +66,11 @@ def _fetch_rates(
     wins: Counter[int] = Counter()
     games: Counter[int] = Counter()
     for row in analytics.hero_counter_stats(
-        client, filters=filters, same_lane_filter=False, ttl_s=None
+        client,
+        filters=filters,
+        same_lane_filter=False,
+        ttl_s=None,
+        require_data=require_data,
     ):
         if row.matches_played:
             pair = (row.hero_id, row.enemy_hero_id)
@@ -84,7 +88,9 @@ def _fetch_rates(
     synergy = {
         (min(r.hero_id1, r.hero_id2), max(r.hero_id1, r.hero_id2)): r.wins
         / r.matches_played
-        for r in analytics.hero_synergy_stats(client, filters=filters, ttl_s=None)
+        for r in analytics.hero_synergy_stats(
+            client, filters=filters, ttl_s=None, require_data=require_data
+        )
         if r.matches_played
     }
     return (
@@ -96,12 +102,18 @@ def _fetch_rates(
     )
 
 
-def build_priors(client: DeadlockAPIClient, cutoff: int, assets: GameAssets) -> Priors:
+def build_priors(
+    client: DeadlockAPIClient,
+    cutoff: int,
+    assets: GameAssets,
+    *,
+    require_data: bool = False,
+) -> Priors:
     """Use the 14 complete UTC days before cutoff's date and the patch's catalog."""
     midnight = cutoff // analytics.DAY * analytics.DAY
     entry = _rates(client.base_url, client.cache_dir.resolve(), midnight)
-    if entry.values is None:
-        entry.values = _fetch_rates(client, midnight)
+    if entry.values is None or (require_data and not all(entry.values[:2])):
+        entry.values = _fetch_rates(client, midnight, require_data)
     hero_ids = tuple(sorted(h.id for h in assets.heroes.by_id.values() if h.selectable))
     counters, synergy, counts, hero_win_rates, other_win_rates = entry.values
     return Priors(
@@ -166,8 +178,18 @@ def _team_totals(side: list[PlayerState]) -> dict[str, int | None]:
     return sums
 
 
-def snapshot(match_state: MatchState, t: int, priors: Priors) -> Vector:
-    """Build one stable, flat row. All signed differences are Team0 minus Team1."""
+def snapshot(
+    match_state: MatchState,
+    t: int,
+    priors: Priors,
+    *,
+    model_hero_ids: Sequence[int] | None = None,
+) -> Vector:
+    """Build a Team0 row. Training requires a complete selectable catalog.
+
+    For inference, emit only the trained pick columns. The caller validates
+    the roster and flags unseen picks. Pair rates still use the full teams.
+    """
     if t < 0 or t != match_state.time_s:
         raise ValueError("Snapshot time must match the supplied state")
     if priors.window_end >= match_state.start_time:
@@ -189,9 +211,12 @@ def snapshot(match_state: MatchState, t: int, priors: Priors) -> Vector:
         for sign, roster in zip((1, -1), heroes, strict=True)
         for hero in roster
     }
-    if unknown := sides.keys() - set(priors.hero_ids):
-        raise ValueError(f"Roster heroes missing from catalog: {sorted(unknown)}")
-    for hero in priors.hero_ids:
+    hero_ids = model_hero_ids
+    if hero_ids is None:
+        hero_ids = priors.hero_ids
+        if unknown := sides.keys() - set(hero_ids):
+            raise ValueError(f"Roster heroes missing from catalog: {sorted(unknown)}")
+    for hero in hero_ids:
         out[f"hero_{hero}"] = sides.get(hero, 0)
     objectives = _objective_counts(match_state)
     totals: list[dict[str, int | None]] = []

@@ -215,18 +215,18 @@ builds, with the delay labeled.
   - Goal: `soulledger.service.app` with health, heroes and items endpoints, a run command, and
     response models.
   - Done when: endpoint tests pass with FastAPI's test client.
-  - Notes: [Run the local API](../README.md#run-the-local-api) to get `/health`,
-    `/heroes`, `/items` and the `/openapi.json` schema for M4-6. The web app can
+  - Notes: [Run the local API](../README.md#run-the-local-api) to get `/api/health`,
+    `/api/heroes`, `/api/items` and the `/openapi.json` schema for M4-6. The web app can
     use `openapi-typescript` to generate types for `openapi-fetch`.
-- [ ] **M4-2** `api`: Matchup endpoints for 0:00 Instant Matchup Mode
-  - Goal: given 12 heroes and your hero, return win probability, factors, threats, the
-    counter-item plan and the ranked builds.
-  - Done when: endpoint tests on a fixture roster pass.
-  - Notes: decide how to ship the trained model. Git ignores `models/`, so a fresh
-    clone has no model file. Load the win model once and pass it to
-    `explain.top_factors`. The default reloads it from disk on every call.
-    Return the prediction, its factors and the threats together. Test that all
-    three come back in the same response for the fixture roster.
+- [x] **M4-2** `api`: Hero-select predictions for 0:00 Instant Matchup Mode
+  - Goal: send two teams of six, your hero and an optional side to `POST /api/matchup`.
+    Return your team's win probability, top factors and six ranked enemy threats together.
+  - Done when: offline endpoint tests cover the combined response, both sides and
+    their average, changing hero catalogs, invalid rosters and unavailable data.
+  - Notes: [ADR-012](DECISIONS.md#adr-012-hero-select-predictions-with-an-unknown-side)
+    covers calibration and averaging. Show `unmodeled_pick` warnings for heroes
+    outside training. The owner has yet to decide how to distribute the model.
+    M4-13 adds recommendations after M3-3 and M3-4.
 - [ ] **M4-3** `api`: Live adapter for active matches and the SSE stream
   - Goal: `soulledger.service.live` follows one match, keeps its match state current, reports the
     data's delay, and falls back to Instant Matchup Mode if the match is lost.
@@ -248,13 +248,22 @@ builds, with the delay labeled.
     older states even after `reset()`. Keep the detector running across same-match
     disconnects. Resetting it would silence purchases during a short drop.
     Gaps over 15 game seconds already trigger a new baseline.
+    Keep one shared live-match object per match in a single server process.
+    The detector and alert history need to survive browser reconnects (M4-4).
+    Coordinate shared `DeadlockAPIClient` and `features._rates` access with
+    `matchup_lock`. Their mutable state is not thread-safe. Release the lock
+    before waiting for the next stream event.
 - [ ] **M4-4** `api`: Live state endpoint
   - Goal: push the live match state, win probability, threats, alerts and items to the browser
     (SSE or WebSocket).
   - Done when: an endpoint test streams a recorded match.
   - Notes: Use one detector per match and selected hero. Each update returns
     new alerts only, so keep the alert history for that match and hero and
-    resend it on browser refresh or late join. Test a browser reconnect.
+    resend it on browser refresh or late join. Store both in M4-3's shared
+    live-match object. Run a single server process while that state is in
+    memory. Test a browser reconnect. Use `matchup_lock` when sharing
+    `DeadlockAPIClient` or `features._rates` with the matchup endpoint.
+    Neither protects its mutable state from concurrent updates.
     Optional toolkit: `sse-starlette` for FastAPI `EventSourceResponse`.
 - [x] **M4-5** `ui`: React and TypeScript web app scaffold
   - Goal: a React and TypeScript app in `web/` built with Vite, with lint and
@@ -266,6 +275,8 @@ builds, with the delay labeled.
   - Done when: both paths load a match view, with a component test.
   - Notes: Wire the web app to the FastAPI service here, following the M4-5 scaffold. Optional
     toolkit: `openapi-fetch` with types generated from FastAPI's `/openapi.json`.
+    Proxy `/api` through Vite during development and keep the service same-origin.
+    Show the hero names from any `unmodeled_pick` warnings.
 - [ ] **M4-7** `ui`: Dual-team live scoreboard with Creep Score and hidden farm stats
   - Goal: both teams' CS, CS/min, denies, neutral souls, soul difference against your lane
     opponent, KDA, net worth, objectives and items, with the delay shown.
@@ -279,7 +290,9 @@ builds, with the delay labeled.
     Always show `favors` beside each factor's text, even when the model favors
     the team behind on that stat. Allow fewer than three factors or none.
   - Done when: a component test renders a recorded state.
-  - Notes: Show an "other factors" line using `Explanation.other`. Its magnitude
+  - Notes: Use the matchup response's `other` for the "other factors" line at
+    draft. Multiply contributions by 100 for percentage points (ADR-012).
+    In the raw model explanation, the magnitude of `Explanation.other`
     exceeded the top reason in 31% of snapshots from minute 25 onward, 18% at
     minutes 10–24, 5% at minutes 1–9 and 1% at draft. At 40:00 in one game,
     the shown reasons favored your team while the model favored the enemy.
@@ -313,6 +326,12 @@ builds, with the delay labeled.
   - Notes: in the manual test, compare the stream's game clock with the in-game clock to pin
     down the spectator delay (ADR-004). Check when spike alerts arrive and how
     many fire during a real live game.
+- [ ] **M4-13** `api`: Counter-item plan and ranked builds for Instant Matchup Mode
+  - Goal: extend `POST /api/matchup` with the counter-item plan from M3-3 and
+    ranked community builds from M3-4 alongside M4-2's predictions.
+  - Done when: an endpoint test on a fixture roster checks the plan, reasons
+    and ranked builds with Build IDs in the same response as the prediction.
+  - Notes: depends on M3-3 and M3-4. Supplies M4-10 and M4-11.
 
 ## Milestone 5: Section 2 — Post-Match Companion
 

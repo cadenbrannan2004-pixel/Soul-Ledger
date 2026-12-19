@@ -73,6 +73,7 @@ def test_raw_additivity_and_order_with_real_booster(draft):
                 "factors",
                 "other",
                 "raw_score",
+                "pick_contributions",
                 "scale",
             }
             assert e.team == team and e.scale == "raw_log_odds"
@@ -228,6 +229,9 @@ def test_picks_name_at_most_two_agreeing_heroes_and_never_an_absent_hero(draft):
         top_factors(draft, model=model, team=t, hero_names=names)
         for t in ("Team0", "Team1")
     ]
+    assert a.pick_contributions[27] == -4
+    assert b.pick_contributions[27] == 4
+    assert 1 not in a.pick_contributions
     assert a.factors == (
         Factor(
             "picks",

@@ -403,3 +403,42 @@ M4-9 can explain why an enemy triggered an alert even if the ranking has
 since changed. Send at most one alert per enemy and kind in a state, in
 threat rank order with items before souls. A change of rank never resets
 the cooldown or replays a past event.
+
+## ADR-012: Hero-select predictions with an unknown side
+
+**Status:** Accepted
+**Date:** 2026-12-19
+
+### Context
+
+At hero select the player may know both rosters without knowing which side
+they will play. The booster predicts Team0. Swapping teams changes the model
+inputs, and its Platt sigmoid is nonlinear. Averaging two raw scores before
+calibration would produce a different estimate from averaging probabilities.
+
+### Decision
+
+For each possible assignment, calibrate the Team0 score and base value.
+Complement both for a player on Team1. Allocate the change from base to
+prediction across the player's signed raw contributions in proportion to
+their size, using the sigmoid derivative when the net raw change is zero.
+For an unknown side, give each assignment half weight and combine factors
+by key before filtering small contributions. Keep the remainder in `other`.
+
+Average each picked hero's signed contribution using the same calibration
+and side weights as the picks group. Then apply the usual standout rules
+to those averages and the full group total, which includes unpicked heroes.
+This preserves a clear standout even when the two assignments name
+different heroes. Keep the mixed wording when no pick qualifies.
+
+### Consequences
+
+The endpoint reports additive probability changes for either input mode.
+These explain how the model reached the displayed number. They do not
+estimate the effect of swapping a hero. An unknown side takes two booster
+evaluations but shares one set of priors and one threat ranking.
+
+On 100 distinct twelve-player rosters from `/v1/matches/active` on
+2026-12-19, 91 unknown-side predictions displayed a picks factor.
+Comparing the two descriptions gave mixed wording in 67 of those 91.
+Selecting names from averaged hero contributions reduced that to 13 of 91.

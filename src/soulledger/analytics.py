@@ -103,14 +103,35 @@ def _stats(
     model: type[T],
     filters: Filters,
     ttl_s: float | None,
+    require_data: bool = False,
     **params: Any,
 ) -> list[T]:
-    rows = client.get_json(
-        f"/v1/analytics/{endpoint}", params={**filters.params(), **params}, ttl_s=ttl_s
-    )
-    # Performance totals can be large. Retain just the fields used by the model.
+    # Validate before caching. A completed day's response never expires.
     names = [field.name for field in fields(model)]
-    return [model(**{name: row[name] for name in names}) for row in rows]
+
+    def parse(rows: Any) -> list[T]:
+        if not isinstance(rows, list):
+            raise ValueError(f"Expected a list for {endpoint}")
+        try:
+            result = [model(**{name: row[name] for name in names}) for row in rows]
+        except (TypeError, KeyError) as exc:
+            raise ValueError(f"Invalid row for {endpoint}") from exc
+        if model in (HeroCounterStats, HeroSynergyStats):
+            for row in result:
+                if any(type(getattr(row, name)) is not int for name in names) or not (
+                    0 <= row.wins <= row.matches_played
+                ):
+                    raise ValueError(f"Invalid pair stats for {endpoint}")
+            if require_data and not any(row.matches_played for row in result):
+                raise ValueError(f"No matches for {endpoint}")
+        return result
+
+    return client.get_json(
+        f"/v1/analytics/{endpoint}",
+        params={**filters.params(), **params},
+        ttl_s=ttl_s,
+        parse=parse,
+    )
 
 
 def _ids(values: Iterable[int]) -> str:
@@ -127,6 +148,7 @@ def hero_counter_stats(
     game_mode: GameMode = "normal",
     min_matches: int = 20,
     same_lane_filter: bool = False,
+    require_data: bool = False,
     ttl_s: float | None = DEFAULT_TTL_S,
 ) -> list[HeroCounterStats]:
     return _stats(
@@ -138,6 +160,7 @@ def hero_counter_stats(
         game_mode=game_mode,
         min_matches=min_matches,
         same_lane_filter=same_lane_filter,
+        require_data=require_data,
     )
 
 
@@ -148,6 +171,7 @@ def hero_synergy_stats(
     game_mode: GameMode = "normal",
     min_matches: int = 20,
     same_lane_filter: bool = False,
+    require_data: bool = False,
     ttl_s: float | None = DEFAULT_TTL_S,
 ) -> list[HeroSynergyStats]:
     return _stats(
@@ -159,6 +183,7 @@ def hero_synergy_stats(
         game_mode=game_mode,
         min_matches=min_matches,
         same_lane_filter=same_lane_filter,
+        require_data=require_data,
     )
 
 
