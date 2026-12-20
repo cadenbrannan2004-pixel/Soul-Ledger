@@ -40,6 +40,9 @@ Do not edit between the markers.
 
 ### Milestone 4: Live In-Game Companion Web App
 
+- A balance patch that shrinks a stealth, flight or healing duration to
+  almost nothing now drops the review, as control durations already did.
+  The balance patch replay records its data dates and sample.
 - M4-13: a reply that trickles in now times out as a whole, so plans and
   builds no longer hang behind a stuck upstream and shutdown no longer waits
   on it. Builds stop calling upstream once nobody waits for them, so quick

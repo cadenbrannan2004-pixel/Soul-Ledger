@@ -224,6 +224,16 @@ Exit criteria: for any state, the engine returns ranked affordable items with re
     Unlock and point-spend events stay separate and end with the first full
     order. Legacy items stay visible
     and an item counts once per tag.
+- [ ] **M3-5** `data`: Detect upgrade moves in reviewed hero kits
+  - Goal: the kit and mechanics versions include each ability's structured
+    `upgrades` field, so a bonus moving between upgrade levels with no tooltip
+    change still needs review.
+  - Done when: a test moves a bonus between two upgrade levels with the same
+    wording and the review drops, and the patch audit lists the hero.
+  - Notes: `Ability.parse` reads only the description and properties today.
+    Shiv's Slice and Dice shows such moves happen between versions (see the
+    [balance patch replay](BUY_PLANS.md#balance-patch-replay)). Recompute the
+    review hashes in `traits.py` once the field is included.
 
 ## Milestone 4: Section 1 MVP — Live In-Game Companion Web App
 

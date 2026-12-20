@@ -1105,12 +1105,13 @@ the second version against [ADR-018](DECISIONS.md#adr-018-keep-reviewed-hero-tra
   effect. The charge delay field `AbilityCooldownBetweenCharge` accepts
   both -1 and 0 as well as positive delays. Compare unknown formats literally.
 - A changed rule, such as a heal falling below its minimum, loses the
-  review. Some control rules only check for a positive duration. For those
-  abilities also guard properties ending in `Duration` or `Time` and
-  possible durations in tooltip text, including upgrades. Require review
-  if a change crosses 0.75 seconds (the brief stun boundary) or changes a
-  value below 0.2 seconds (Mirage's reviewed brief lift). This deliberately
-  treats bare numbers in control tooltips as possible durations.
+  review. Some control, stealth, flight and healing rules only check for a
+  positive duration. For those abilities also guard properties ending in
+  `Duration` or `Time` and possible durations in tooltip text, including
+  upgrades. Require review if a change crosses 0.75 seconds (the brief
+  stun boundary) or changes a value below 0.2 seconds (Mirage's reviewed
+  brief lift). This deliberately treats bare numbers in those tooltips as
+  possible durations.
 
 When only those balance numbers differ, keep the votes. Both recommendation
 routes name the affected enemies and buyer in `warnings`, even for an

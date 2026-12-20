@@ -667,7 +667,7 @@ Keep the review with a named warning when only numbers change and the
 same abilities still supply the same rule evidence. Check each signature
 independently, including upgrade wording, units and property names.
 Drop uncertain kits, including changes that can switch an effect off or
-make a control duration negligible. See the
+make a control, stealth, flight or healing duration negligible. See the
 [comparison rules](ARCHITECTURE.md#hero-evidence).
 
 Show the warning for the selected hero and each affected opponent on the

@@ -5,7 +5,7 @@ from dataclasses import replace
 import pytest
 
 from soulledger.assets import signatures
-from soulledger.traits import evidence, hero_traits
+from soulledger.traits import evidence, hero_traits, mechanics_version
 
 
 @pytest.fixture
@@ -127,3 +127,50 @@ def test_almost_zero_control_in_upgrade_text_also_drops(heroes):
     a = heroes.kits[2][1]
     edit(heroes, 2, 1, text=a.text.replace("+1.1s", "+0.01s"))
     assert hero_traits(heroes, 2) is None
+
+
+@pytest.mark.parametrize(
+    "hero,slot,key,value,kept",
+    [
+        (13, 1, "AbilityDuration", "0.3", False),  # Smoke Bomb, from 8.
+        (13, 1, "AbilityDuration", "6", True),
+        (3, 1, "AbilityDuration", "0.3", False),  # Flight, from 13.
+        (12, 3, "AbilityDuration", "0.3", False),  # Frozen Shelter, from 5.
+        (11, 2, "AbilityChannelTime", "0.3", False),  # Rejuvenating Aurora, from 5.
+        (13, 0, "SleepDuration", "0.6", False),  # Crosses 0.75s, from 2.75.
+    ],
+)
+def test_stealth_flight_healing_and_sleep_durations_are_protected(
+    heroes, hero, slot, key, value, kept
+):
+    kit = heroes.kits[hero]
+    edit(heroes, hero, slot, properties=kit[slot].properties | {key: value})
+    assert evidence(kit) == evidence(heroes.kits[hero])
+    assert (hero_traits(heroes, hero) is not None) == kept
+
+
+@pytest.mark.parametrize(
+    "before,after",
+    [
+        ({"text": "-28%"}, {"text": "+28%"}),  # Sign.
+        ({"text": "-28%"}, {"text": "-28m"}),  # Unit.
+        ({"text": "-28%"}, {"text": "-28"}),
+        ({"name": "Lightning Ball"}, {"name": "Thunder Ball"}),
+        ({"text": "T5"}, {"text": "T6"}),  # Part of a name, not a number.
+        ({"Mode": "on"}, {"Mode": "off"}),  # Not a number at all.
+        ({"AbilityCooldownBetweenCharge": "0"}, {"AbilityCooldownBetweenCharge": "-2"}),
+        ({"AbilityCooldownBetweenCharge": "0"}, {"AbilityCooldownBetweenCharge": "5s"}),
+    ],
+)
+def test_rule_free_abilities_still_pin_everything_but_magnitudes(heroes, before, after):
+    ball = heroes.kits[2][0]
+    assert not evidence((ball,)) and "-28%" in ball.text
+
+    def variant(change):
+        if "text" in change:
+            return replace(ball, text=ball.text.replace("-28%", change["text"]))
+        if "name" in change:
+            return replace(ball, name=change["name"])
+        return replace(ball, properties=ball.properties | change)
+
+    assert mechanics_version((variant(before),)) != mechanics_version((variant(after),))

@@ -4,7 +4,6 @@ import hashlib
 import json
 import re
 from dataclasses import dataclass
-from math import isfinite
 
 from soulledger.assets import Ability, GameAssets, kit_version, property_number
 from soulledger.recommender import Tag
@@ -47,7 +46,7 @@ REVIEWS = {
     3: Review(
         "Vindicta",
         "9b9c6459a2f32d81",
-        "f2aa9b749f42a11c",
+        "79c9ac09db3d8410",
         "Mixed",
         (),
         21,
@@ -57,7 +56,7 @@ REVIEWS = {
     4: Review(
         "Lady Geist",
         "bbe16ce94ac43aab",
-        "6fb06d4f5b7424a0",
+        "116674c67bd0a5ee",
         "Spirit",
         (),
         31,
@@ -67,7 +66,7 @@ REVIEWS = {
     6: Review(
         "Abrams",
         "b29b6a46cc48781f",
-        "68672adbcd84827e",
+        "e1829e9f55e7d8a1",
         "Melee",
         ("Tank",),
         27,
@@ -87,7 +86,7 @@ REVIEWS = {
     8: Review(
         "McGinnis",
         "9f7434ec8d81d4ea",
-        "d1e56c37e7ec1e32",
+        "7716fcd91afa781f",
         "Spirit",
         (),
         21,
@@ -107,7 +106,7 @@ REVIEWS = {
     11: Review(
         "Dynamo",
         "ba999e029a53c3dc",
-        "de5c527daa023a52",
+        "38f907213825418c",
         "Mixed",
         (),
         22,
@@ -117,7 +116,7 @@ REVIEWS = {
     12: Review(
         "Kelvin",
         "92a26209c81e1d0b",
-        "17b9371d3dd1d836",
+        "e402c1a2a3bc51d6",
         "Mixed",
         (),
         26,
@@ -127,7 +126,7 @@ REVIEWS = {
     13: Review(
         "Haze",
         "d49c0f2da2b56055",
-        "833d3324b650c4b9",
+        "a784479f03b81b8f",
         "Gun",
         (),
         23,
@@ -167,7 +166,7 @@ REVIEWS = {
     17: Review(
         "Grey Talon",
         "ec68286bc310399c",
-        "ddbbce4fb70cdcca",
+        "1733ef60b5f5d1a4",
         "Spirit",
         (),
         23,
@@ -177,7 +176,7 @@ REVIEWS = {
     18: Review(
         "Mo & Krill",
         "e957d58cd6b99098",
-        "e06b545068d63f2e",
+        "e5e30636d073ec35",
         "Spirit",
         ("Tank",),
         24,
@@ -197,7 +196,7 @@ REVIEWS = {
     20: Review(
         "Ivy",
         "cfc294ab99ed3bb6",
-        "80884cdd8a9e8f53",
+        "85b9ca60d2e364d8",
         "Mixed",
         (),
         22,
@@ -207,7 +206,7 @@ REVIEWS = {
     25: Review(
         "Warden",
         "0542963a19e8d8c5",
-        "deb00d80c378b2b7",
+        "f5c2f5cb3dc4e5a1",
         "Mixed",
         ("Tank",),
         27,
@@ -317,7 +316,7 @@ REVIEWS = {
     66: Review(
         "Victor",
         "38dd4d57a34b61c3",
-        "ce9dc01249554957",
+        "b036e144a8071538",
         "Spirit",
         ("Tank",),
         24,
@@ -377,7 +376,7 @@ REVIEWS = {
     78: Review(
         "Deadman Danny",
         "c899c3f146c80894",
-        "f5e28f55fa16c96e",
+        "f12e9cefd048146b",
         "Mixed",
         (),
         23,
@@ -387,7 +386,7 @@ REVIEWS = {
     79: Review(
         "Rem",
         "9a19c82e4f38a3f3",
-        "65a4b6473d52a40a",
+        "deb1806bdc0ce16a",
         "Mixed",
         (),
         23,
@@ -447,7 +446,7 @@ REVIEWS = {
     87: Review(
         "Nurse Harrow",
         "5b072038d492ad62",
-        "32bad055783f7271",
+        "503476188fd4b8b9",
         "Mixed",
         (),
         31,
@@ -583,10 +582,11 @@ def _magnitude(match: re.Match, *, duration: bool) -> tuple:
     sign, digits, unit = match.groups()
     value = float(digits)
     # Keep zero and direction distinct. A zero may switch off a mechanic.
-    if not isfinite(value) or value == 0:
+    if value == 0:
         return (match[0],)
-    # Control rules often check only presence. Protect the shortest reviewed
-    # lift (0.2s) and the existing brief/full stun boundary (0.75s).
+    # Control, stealth, flight and healing rules often check only presence.
+    # Protect the shortest reviewed lift (0.2s) and the brief/full stun
+    # boundary (0.75s).
     if duration and unit in ("", "s"):
         if value < 0.2:
             return (match[0],)
@@ -594,11 +594,11 @@ def _magnitude(match: re.Match, *, duration: bool) -> tuple:
     return (sign, unit)
 
 
-def _wording(text: str, control: bool) -> list:
+def _wording(text: str, timed: bool) -> list:
     parts = []
     end = 0
     for match in _NUMBER.finditer(text):
-        parts.extend((text[end : match.start()], _magnitude(match, duration=control)))
+        parts.extend((text[end : match.start()], _magnitude(match, duration=timed)))
         end = match.end()
     return [*parts, text[end:]]
 
@@ -608,7 +608,7 @@ def mechanics_version(kit: tuple[Ability, ...]) -> str:
     rows = []
     for ability in kit:
         rules = evidence((ability,))
-        control = bool(CONTROL & rules.keys())
+        timed = bool(TIMED & rules.keys())
         properties = {}
         for key, raw in ability.properties.items():
             value = _NUMBER.fullmatch(raw)
@@ -617,19 +617,18 @@ def mechanics_version(kit: tuple[Ability, ...]) -> str:
             elif (
                 key == "AbilityCooldownBetweenCharge"
                 and not value[3]
-                and isfinite(float(raw))
                 and (float(raw) == -1 or float(raw) >= 0)
             ):
                 # The API uses both -1 and 0 for this timing field.
                 properties[key] = ("charge delay",)
             else:
-                duration = control and key.endswith(("Duration", "Time"))
+                duration = timed and key.endswith(("Duration", "Time"))
                 properties[key] = _magnitude(value, duration=duration)
         rows.append(
             (
                 ability.key,
                 ability.name,
-                _wording(ability.text, control),
+                _wording(ability.text, timed),
                 properties,
                 rules,
             )
@@ -681,6 +680,9 @@ CONTROL = {
     "Banish",
     "Disarm",
 } | SECONDARY_CONTROL
+# Effects whose rules pass at any positive duration, so a near-zero one would
+# keep the trait while removing the effect.
+TIMED = CONTROL | {"Stealth", "Flight", "Healing"}
 # Heroes whose control a protection misses. The trigger lists on these pages decide,
 # read December 19, 2026 and recorded in docs/INTERACTIONS.md:
 # https://deadlock.wiki/Debuff_Reducer, https://deadlock.wiki/Reactive_Barrier,
