@@ -162,7 +162,7 @@ export interface components {
             status: "ready" | "insufficient_evidence" | "unavailable";
             /**
              * Caveat
-             * @default A build's win rate partly reflects who plays it. It does not show that the build causes wins.
+             * @default A build's win rate partly reflects who plays it. It does not show that the build causes wins. The record may include games played on earlier versions of the build.
              */
             caveat: string;
         };

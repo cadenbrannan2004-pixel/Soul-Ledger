@@ -12,6 +12,7 @@ from contextlib import contextmanager
 from datetime import timezone
 from email.utils import parsedate_to_datetime
 from pathlib import Path
+from time import monotonic
 from typing import Any
 from urllib.parse import parse_qsl, urlencode, urlsplit
 
@@ -32,6 +33,10 @@ class DeadlockAPIError(Exception):
         super().__init__(message)
         self.status_code = status_code
         self.url = url
+
+
+class DeadlineExceeded(DeadlockAPIError):
+    """The caller's time budget allows no more network requests."""
 
 
 class RateLimitError(DeadlockAPIError):
@@ -84,6 +89,7 @@ class DeadlockAPIClient:
         *,
         cache_dir: Path | None = None,
         timeout: float = 30.0,
+        deadline: float | None = None,
         max_retries: int = 3,
         backoff_base_s: float = 0.5,
         max_backoff_s: float = 60.0,
@@ -101,6 +107,8 @@ class DeadlockAPIClient:
         self.backoff_base_s = backoff_base_s
         self.max_backoff_s = max_backoff_s
         self.min_interval_s = min_interval_s
+        self.deadline = deadline
+        self.oldest_fallback_s: float | None = None
         self._timeout = timeout
         self._sleep = sleep
         self._clock = clock
@@ -133,13 +141,15 @@ class DeadlockAPIClient:
         key = f"GET {self.base_url}{request_id}".encode()
         return self.cache_dir / f"{hashlib.sha256(key).hexdigest()}.json"
 
-    def _read_cache(self, path: Path, ttl_s: float | None) -> tuple[Any, bool]:
+    def _read_cache(self, path: Path) -> tuple[Any, float]:
         try:
             entry = json.loads(path.read_text(encoding="utf-8"))
-            fresh = ttl_s is None or self._clock() - entry["cached_at"] < ttl_s
-            return entry["data"], fresh
+            age = self._clock() - entry["cached_at"]
+            if math.isfinite(age):
+                return entry["data"], max(0, age)
+            return _MISS, 0
         except (OSError, ValueError, KeyError, TypeError, RecursionError):
-            return _MISS, False  # missing or corrupt: refetch
+            return _MISS, 0  # missing or corrupt: refetch
 
     def _write_cache(
         self, path: Path, request_id: str, response: httpx.Response, data: Any
@@ -224,20 +234,29 @@ class DeadlockAPIClient:
         parse: Callable[[Any], Any] = lambda data: data,
         force_refresh: bool = False,
         stale_if_error: bool = False,
+        cache_only: bool = False,
     ) -> Any:
         """GET a JSON endpoint.
 
         ttl_s=None never expires; ttl_s <= 0 or use_cache=False skips the cache.
         parse runs on cache hits and before writes. Raise ValueError for invalid data.
         force_refresh bypasses freshness. stale_if_error allows a validated fallback.
+        cache_only reads an older query without ever fetching it from the network.
         """
         path, query = split_request(path, params)
         request_id = self._request_id(path, query)
         cache_path = self._cache_path(request_id)
         cached = use_cache and (ttl_s is None or ttl_s > 0)
         previous = _MISS
-        if cached:
-            previous, fresh = self._read_cache(cache_path, ttl_s)
+        if cached or cache_only:
+            previous, age = self._read_cache(cache_path)
+            if cache_only:
+                if previous is _MISS:
+                    raise ValueError("No saved response")
+                result = parse(previous)
+                self.oldest_fallback_s = max(self.oldest_fallback_s or 0, age)
+                return result
+            fresh = previous is not _MISS and (ttl_s is None or age < ttl_s)
             if fresh and not force_refresh:
                 try:
                     return parse(previous)
@@ -246,6 +265,8 @@ class DeadlockAPIClient:
                     previous = _MISS
 
         try:
+            if self.deadline is not None and monotonic() >= self.deadline:
+                raise DeadlineExceeded("Request budget exhausted")
             response, data = self._fetch_json(path, query)
             result = parse(data)
             if cached:
@@ -255,6 +276,7 @@ class DeadlockAPIClient:
             if not stale_if_error or previous is _MISS:
                 raise
             fallback = parse(previous)
+            self.oldest_fallback_s = max(self.oldest_fallback_s or 0, age)
             logger.warning("Refresh failed for %s, using cached data: %s", path, exc)
             return fallback
 

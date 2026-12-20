@@ -4,13 +4,14 @@ import json
 from concurrent.futures import ThreadPoolExecutor
 from functools import partial
 from pathlib import Path
-from threading import Event
+from threading import Event, Lock
 from unittest.mock import Mock
 
 import httpx
 import pytest
 from fastapi.testclient import TestClient
 
+from soulledger import analytics, api
 from soulledger.analytics import DAY
 from soulledger.api import DeadlockAPIClient
 from soulledger.service import app as service
@@ -49,6 +50,8 @@ def upstream(data, monkeypatch, tmp_path):
         name = request.url.path.split("/")[-1]
         calls.append(name)
         rows = data[name]
+        if isinstance(rows, Exception):
+            raise rows
         if rows is None:
             raise httpx.ConnectError("private upstream details")
         if name == "builds":
@@ -101,6 +104,7 @@ def test_hero_alone_and_opponents_have_same_ranking(data, upstream):
         plain = client.post("/api/builds", json={"hero_id": 12}).json()
         fitted = client.post("/api/builds", json=BUILDS).json()
     assert plain["status"] == "ready" and "who plays it" in plain["caveat"]
+    assert "earlier versions" in plain["caveat"]
     assert [b["build_id"] for b in plain["builds"]] == [
         986185,
         722326,
@@ -219,17 +223,14 @@ def test_failures_are_local_and_retryable(
 
 
 def test_quiet_draft_and_missing_evidence_are_distinct(data, upstream):
-    data["hero-build-stats"] = []
     mixed = dict(
         your_team=[10, 7, 6, 18, 3, 13], enemy_team=[84, 87, 52, 2, 15, 81], hero_id=10
     )
     with TestClient(service.app) as client:
         quiet = client.post("/api/buy-plan", json=mixed).json()
         sparse = client.post("/api/buy-plan", json=mixed | {"hero_id": 7}).json()
-        builds = client.post("/api/builds", json=BUILDS).json()
     assert not quiet["purchases"] and quiet["status"] == "no_special_purchases"
     assert not sparse["purchases"] and sparse["status"] == "insufficient_evidence"
-    assert not builds["builds"] and builds["status"] == "insufficient_evidence"
 
 
 def test_build_lookup_outage_and_missing_traits_are_visible(data, upstream):
@@ -279,3 +280,181 @@ def test_invalid_picks_skip_all_analytics(upstream, path, body, code):
     with TestClient(service.app) as client:
         assert client.post("/api/" + path, json=body).status_code == code
     assert upstream == ["heroes", "items", "build-tags"]
+
+
+@pytest.mark.parametrize("latency,count", [(1, 5), (2, 4), (3, 2), (4.5, 1)])
+def test_slow_successful_calls_share_one_budget(upstream, monkeypatch, latency, count):
+    clock = Mock(return_value=0)
+    monkeypatch.setattr(service, "monotonic", clock)
+    monkeypatch.setattr(api, "monotonic", clock)
+    fetch = DeadlockAPIClient._fetch_json
+
+    def slow(client, path, query):
+        assert clock.return_value < 9
+        clock.return_value += latency
+        return fetch(client, path, query)
+
+    with TestClient(service.app) as client:
+        monkeypatch.setattr(DeadlockAPIClient, "_fetch_json", slow)
+        ranking = client.post("/api/builds", json=BUILDS).json()
+    assert clock.return_value < 15
+    assert len(ranking["builds"]) == count
+    assert any("cut short" in w for w in ranking["warnings"]) == (count < 5)
+    assert ("patches" in upstream) == (count == 5)
+
+
+def test_unresponsive_build_worker_has_a_hard_timeout(upstream, monkeypatch):
+    release = Event()
+
+    def stalled(*args, **kwargs):
+        assert release.wait(5)
+
+    monkeypatch.setattr(service, "rank_builds", stalled)
+    monkeypatch.setattr(service, "BUILD_RESPONSE_TIMEOUT_S", 0.1)
+    with TestClient(service.app) as client:
+        try:
+            assert client.post("/api/builds", json=BUILDS).status_code == 503
+        finally:
+            release.set()
+
+
+def test_builds_can_overlap_and_only_priors_share_the_matchup_client(
+    upstream, monkeypatch
+):
+    started, release = Event(), Event()
+    builds = []
+    rank = service.rank_builds
+    load = Mock(wraps=service.purchase_history)
+    monkeypatch.setattr(service, "purchase_history", load)
+
+    def blocked_first(client, *args, **kwargs):
+        builds.append(client)
+        if len(builds) == 1:
+            started.set()
+            assert release.wait(10)
+        return rank(client, *args, **kwargs)
+
+    monkeypatch.setattr(service, "rank_builds", blocked_first)
+    with TestClient(service.app) as client, ThreadPoolExecutor(2) as pool:
+        state = client.app_state
+        priors = service.build_priors
+
+        def locked(main, *args, **kwargs):
+            assert main is state["client"]
+            assert state["matchup_lock"].locked()
+            return priors(main, *args, **kwargs)
+
+        monkeypatch.setattr(service, "build_priors", locked)
+        first = pool.submit(client.post, "/api/builds", json=BUILDS)
+        try:
+            assert started.wait(5)
+            second = pool.submit(client.post, "/api/builds", json=BUILDS)
+            assert second.result(5).json()["builds"]
+            assert client.post("/api/buy-plan", json=DRAFT).json()["purchases"]
+            assert len({*builds, load.call_args.args[0], state["client"]}) == 4
+        finally:
+            release.set()
+        assert first.result(5).json()["builds"]
+
+
+def test_failed_purchase_query_is_shared_then_retryable(data, upstream, monkeypatch):
+    good, data["item-stats"] = data["item-stats"], None
+    release, waiting = Event(), Event()
+    load = service.purchase_history
+
+    def stall(client, midnight):
+        assert release.wait(10)
+        return load(client, midnight)
+
+    attempt = Mock(side_effect=stall)
+    monkeypatch.setattr(service, "purchase_history", attempt)
+    with TestClient(service.app) as client, ThreadPoolExecutor(4) as pool:
+        history = client.app_state["history"]
+        seen = []
+        lock = Lock()
+
+        def track(start):
+            future = history(start)
+            with lock:
+                seen.append(future)
+                if len(seen) == 4:
+                    waiting.set()
+            return future
+
+        client.app_state["history"] = track
+        requests = [
+            pool.submit(client.post, "/api/buy-plan", json=DRAFT) for _ in range(4)
+        ]
+        try:
+            assert waiting.wait(5)
+            assert len(set(seen)) == 1
+        finally:
+            release.set()
+        assert all(r.result(5).status_code == 503 for r in requests)
+        assert upstream.count("item-stats") == attempt.call_count == 1
+        data["item-stats"] = good
+        assert client.post("/api/buy-plan", json=DRAFT).json()["purchases"]
+        assert upstream.count("item-stats") == 2
+
+
+@pytest.mark.parametrize("fault", [[], OSError("private storage error")])
+def test_malformed_purchase_data_and_disk_failures(data, upstream, fault):
+    good, data["item-stats"] = data["item-stats"], fault
+    with TestClient(service.app) as client:
+        failure = client.post("/api/buy-plan", json=DRAFT)
+        assert failure.status_code == 503 and "private" not in failure.text
+        assert client.post("/api/matchup", json=DRAFT).is_success
+        data["item-stats"] = good
+        assert client.post("/api/buy-plan", json=DRAFT).is_success
+
+
+def test_empty_build_responses_do_not_stick(data, upstream):
+    stats, rows = data["hero-build-stats"], data["builds"]
+    data["hero-build-stats"] = []
+    with TestClient(service.app) as client:
+        assert client.post("/api/builds", json=BUILDS).status_code == 503
+        data["hero-build-stats"] = stats
+        data["builds"] = []
+        assert client.post("/api/builds", json=BUILDS).json()["status"] == "unavailable"
+        data["builds"] = rows
+        assert len(client.post("/api/builds", json=BUILDS).json()["builds"]) == 5
+
+
+@pytest.mark.parametrize("delay", [7200, DAY])
+def test_saved_data_has_an_age_and_refreshes_after_recovery(
+    data, upstream, monkeypatch, delay
+):
+    clock = Mock(return_value=START)
+    monkeypatch.setattr(service, "time", clock)
+    monkeypatch.setattr(analytics, "time", Mock(time=clock))
+    monkeypatch.setattr(
+        service, "DeadlockAPIClient", partial(service.DeadlockAPIClient, clock=clock)
+    )
+    with TestClient(service.app) as client:
+        plan = client.post("/api/buy-plan", json=DRAFT).json()
+        ranking = client.post("/api/builds", json=BUILDS).json()
+    clock.return_value += delay
+    saved = data.copy()
+    data.update({"hero-build-stats": None, "builds": None, "item-stats": None})
+    with TestClient(service.app) as client:
+        older = client.post("/api/builds", json=BUILDS).json()
+        assert older["builds"] == ranking["builds"]
+        assert older["window_start"] == ranking["window_start"]
+        age = "1 day" if delay == DAY else "2 hours"
+        assert f"{age} old" in older["warnings"][-1]
+        fallback = client.post("/api/buy-plan", json=DRAFT).json()
+        assert fallback["purchases"] == plan["purchases"]
+        if delay == DAY:
+            assert "1 day ago" in fallback["warnings"][-1]
+            assert upstream.count("item-stats") == 2
+        data.update(saved)
+        assert not client.post("/api/buy-plan", json=DRAFT).json()["warnings"]
+        assert not client.post("/api/builds", json=BUILDS).json()["warnings"]
+
+
+def test_disabled_hero_with_no_games_has_insufficient_evidence(data, upstream):
+    next(h for h in data["heroes"] if h["id"] == 12)["disabled"] = True
+    data["hero-build-stats"] = []
+    with TestClient(service.app) as client:
+        ranking = client.post("/api/builds", json=BUILDS).json()
+    assert ranking["status"] == "insufficient_evidence" and not ranking["builds"]

@@ -551,7 +551,7 @@ def test_summary_distinguishes_unreadable_proven_builds_from_weak_records(
     client.cache_dir /= "runner-up"
     ranking = rank(client, assets)
     assert ranking.builds[0].proven and ranking.builds[0].build_id == 722326
-    assert ranking.summary.startswith("1 of 5 builds shown beat the Kelvin average")
+    assert ranking.summary.startswith("1 of 5 builds shown beat the average for Kelvin")
 
 
 def test_lookups_stop_at_four_per_place(client, assets, data):
@@ -612,3 +612,10 @@ def test_major_patch_uses_change_count_and_flags_mixed_windows(
     data["big-days"] = ["2026-12-19T01:00:00Z"]
     client.cache_dir /= "curated"
     assert rank(client, assets).major_patch == 1797642000
+
+
+def test_summary_preserves_leading_article_in_hero_name(client, assets):
+    assets.heroes.by_id[KELVIN] = replace(
+        assets.heroes.by_id[KELVIN], name="The Doorman"
+    )
+    assert "beat the average for The Doorman" in rank(client, assets).summary

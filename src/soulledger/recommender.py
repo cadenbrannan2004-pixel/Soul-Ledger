@@ -78,7 +78,7 @@ OVERRIDES = {
         "cleanse that replenishes your allies",
         (Tag.CLEANSE,),
         "active",
-        "The owner confirms the global ally cleanse also cleanses the buyer.",
+        "Cleanses the buyer and allies across the map.",
     ),
     2108215830: Override(
         "Heroic Aura",

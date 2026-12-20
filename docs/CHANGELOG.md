@@ -44,8 +44,11 @@ Do not edit between the markers.
   and regenerated the web API types. Plans explain skipped needs and split
   timing, components and payment advice. Both routes include item effects,
   activation modes and warnings. Purchase history loads alongside matchup
-  data so a slow purchase query leaves predictions available. The panels
-  remain with M4-10 and M4-11.
+  data so a slow purchase query leaves predictions available. Concurrent
+  plans share one purchase query. Changing heroes can start a new ranking
+  immediately. Slow rankings return partial lists, and saved data used
+  during outages carries its age. Build records may span earlier versions.
+  The panels remain with M4-10 and M4-11.
 - Hero select uses Hidden King and Archmother, labels the draft outlook
   and calls out drafts without strong counters. A rounded tie on one
   side no longer triggers an uneven-history warning for nearly equal rates.

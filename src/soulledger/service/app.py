@@ -1,19 +1,24 @@
 """Local SoulLedger API."""
 
+import asyncio
 import logging
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import Future, ThreadPoolExecutor
 from contextlib import asynccontextmanager
-from dataclasses import dataclass
-from functools import lru_cache
+from dataclasses import dataclass, replace
 from threading import Lock
-from time import time
+from time import monotonic, time
 from typing import Literal
 
 from fastapi import FastAPI, HTTPException, Request
 from pydantic import BaseModel, ConfigDict, StrictInt
 
 from soulledger import config
-from soulledger.analytics import DAY, purchase_history
+from soulledger.analytics import (
+    DAY,
+    PurchaseHistory,
+    purchase_history,
+    saved_purchase_history,
+)
 from soulledger.api import DeadlockAPIClient, DeadlockAPIError
 from soulledger.assets import GameAssets, Hero, Item, load_assets
 from soulledger.build_ranking import BuildRanking, rank_builds
@@ -28,6 +33,8 @@ from soulledger.service.matchup import (
 from soulledger.train_win_model import WinModel
 
 logger = logging.getLogger(__name__)
+BUILD_LOOKUP_BUDGET_S = 9
+BUILD_RESPONSE_TIMEOUT_S = 14
 
 
 @dataclass(frozen=True)
@@ -50,6 +57,16 @@ class BuildsRequest(BaseModel):
     enemy_team: Roster | None = None
 
 
+def _load_history(client: DeadlockAPIClient, midnight: int) -> PurchaseHistory:
+    try:
+        return purchase_history(client, midnight)
+    except (DeadlockAPIError, OSError, ValueError):
+        saved = saved_purchase_history(client, midnight)
+        if saved is None:
+            raise
+        return saved
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     # Each client has a single owner at a time. Wait for the purchase worker
@@ -57,13 +74,29 @@ async def lifespan(app: FastAPI):
     with (
         DeadlockAPIClient(timeout=5, max_retries=0) as client,
         DeadlockAPIClient(timeout=10, max_retries=0) as purchases,
-        DeadlockAPIClient(timeout=5, max_retries=0) as builds,
         ThreadPoolExecutor(max_workers=1) as worker,
     ):
+        history_lock = Lock()
+        day = None
+        pending: Future[PurchaseHistory] | None = None
 
-        @lru_cache(maxsize=1)
-        def history(midnight: int):
-            return purchase_history(purchases, midnight)
+        def history(start: int) -> Future[PurchaseHistory]:
+            nonlocal day, pending
+            midnight = start // DAY * DAY
+            with history_lock:
+                # Everyone waiting for this day shares one attempt. A saved
+                # older window is useful now but must not suppress a retry.
+                if pending is not None and day == midnight:
+                    if not pending.done():
+                        return pending
+                    if (
+                        pending.exception() is None
+                        and pending.result().window_end == midnight - 1
+                    ):
+                        return pending
+                day = midnight
+                pending = worker.submit(_load_history, purchases, midnight)
+                return pending
 
         try:
             assets = load_assets(
@@ -86,9 +119,7 @@ async def lifespan(app: FastAPI):
             "client": client,
             "model": model,
             "matchup_lock": Lock(),
-            "history": lambda start: worker.submit(history, start // DAY * DAY),
-            "builds_client": builds,
-            "builds_lock": Lock(),
+            "history": history,
         }
 
 
@@ -194,11 +225,16 @@ def draft_plan(body: MatchupRequest, request: Request) -> BuyPlan:
         logger.warning("Could not load buy plan data: %s", exc)
         raise HTTPException(503, "Buy plan data unavailable. Try again later.") from exc
     draft = body.draft(start, body.side or "Team0")
-    return buy_plan(draft, body.hero_id, priors, assets, purchases)
+    plan = buy_plan(draft, body.hero_id, priors, assets, purchases)
+    if purchases.window_end < start // DAY * DAY - 1:
+        days = (start - purchases.window_end - 1) // DAY
+        note = f"Using saved purchase history from {days} day{'s' if days != 1 else ''} ago."
+        return replace(plan, warnings=(*plan.warnings, note))
+    return plan
 
 
 @app.post("/api/builds", operation_id="rankBuilds", responses=RECOMMENDATION_ERRORS)
-def community_builds(body: BuildsRequest, request: Request) -> BuildRanking:
+async def community_builds(body: BuildsRequest, request: Request) -> BuildRanking:
     """Rank community builds by record. Opponents only add fit notes."""
     assets = _assets(request)
     enemies = tuple(body.enemy_team or ())
@@ -207,13 +243,20 @@ def community_builds(body: BuildsRequest, request: Request) -> BuildRanking:
         raise HTTPException(400, "Expected distinct heroes including your hero.")
     if unknown := picks - assets.heroes.by_id.keys():
         raise HTTPException(400, f"Unknown hero IDs: {sorted(unknown)}.")
-    with request.state.builds_lock:
-        try:
-            return rank_builds(
-                request.state.builds_client, body.hero_id, assets, enemies=enemies
-            )
-        except (DeadlockAPIError, OSError, ValueError) as exc:
-            logger.warning("Could not load community builds: %s", exc)
-            raise HTTPException(
-                503, "Community builds unavailable. Try again later."
-            ) from exc
+
+    deadline = monotonic() + BUILD_LOOKUP_BUDGET_S
+
+    def load() -> BuildRanking:
+        with DeadlockAPIClient(timeout=5, max_retries=0, deadline=deadline) as client:
+            return rank_builds(client, body.hero_id, assets, enemies=enemies)
+
+    try:
+        # HTTP timeouts apply per operation. Bound even a slow stream of chunks.
+        return await asyncio.wait_for(
+            asyncio.to_thread(load), timeout=BUILD_RESPONSE_TIMEOUT_S
+        )
+    except (DeadlockAPIError, OSError, ValueError) as exc:
+        logger.warning("Could not load community builds: %s", exc)
+        raise HTTPException(
+            503, "Community builds unavailable. Try again later."
+        ) from exc

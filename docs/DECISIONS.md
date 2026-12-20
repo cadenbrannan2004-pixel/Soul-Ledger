@@ -620,8 +620,16 @@ fastest result to the slowest upstream lookup.
 Keep `POST /api/matchup` unchanged. Add `POST /api/buy-plan` and
 `POST /api/builds` as separate requests. Let callers run them together and
 display or retry each result independently. Share the draft validation and
-daily priors. Give purchases and builds separate clients so they can run
-alongside prediction without sharing mutable client state.
+daily priors. One purchase worker owns a separate client. Requests for the
+same UTC day share its current attempt and retry after a failure. Each build
+request owns a short-lived client, so switching heroes never requires a
+lock on the previous ranking.
+
+Spend the first nine seconds on stats, build details and finally patch
+notes, in that order. Stop starting network calls at nine seconds and
+return any entries found. Bound the whole wait at 14 seconds to leave
+room before the web app's 15-second timeout. If refresh fails, label the
+age of saved ranking or purchase data and allow a retry.
 
 ### Consequences
 

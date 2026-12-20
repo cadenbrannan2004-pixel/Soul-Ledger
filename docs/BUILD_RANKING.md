@@ -4,7 +4,8 @@ Pick a hero and browse the best community builds. No enemy roster or buy plan is
 `build_ranking.rank_builds` returned every table below from normal games on
 December 5 to 18, 2026 UTC. See [how it works in code](ARCHITECTURE.md#community-build-ranking-m3-4).
 
-**A build's win rate partly reflects who plays it. It does not show that the build causes wins.**
+**A build's win rate partly reflects who plays it. It does not show that the build causes wins.
+The record may include games played on earlier versions of the build.**
 Every ranking returns this caveat for the panel to show.
 
 ## The formula in plain words

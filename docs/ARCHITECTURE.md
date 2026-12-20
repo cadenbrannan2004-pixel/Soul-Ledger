@@ -1226,8 +1226,8 @@ in plain words, with real top fives and the stability check.
    most 20 lookups. Do not start from the catalog's weekly favorites: most rows are
    null, and Haze's favorites were last updated months ago. The most played Haze build
    was outside the first 20,000 results. Skip a build that fails to load or comes
-   back with another ID, with a warning. Stop after two failed requests in a row,
-   because each is already retried, and keep the builds found so far.
+   back with another ID, with a warning. Stop after two consecutive network
+   failures and keep the builds found so far.
    Count proven builds among those shown. If none of them are proven, check
    the highest score in the original stats to distinguish missing build details
    from a lack of positive scores.
@@ -1263,10 +1263,11 @@ A cold ranking takes about three seconds and a cached one a fraction of that.
 
 [Run the FastAPI service](../README.md#run-the-local-api) on `127.0.0.1:8000`.
 Each process loads one `GameAssets` and one `WinModel` at startup. FastAPI's
-lifespan state shares both until shutdown. The service keeps three
-`DeadlockAPIClient` instances. Each has just one caller at a time.
-`matchup_lock` protects the main client, the daily priors and the booster.
-The build client has its own lock. Only the purchase worker uses the third client.
+lifespan state shares both until shutdown. Each `DeadlockAPIClient` has
+one caller at a time. `matchup_lock` protects the main client, the daily
+priors and the booster. Only the purchase worker uses the second client.
+Each build request opens and closes its own client so quick hero changes
+can run concurrently. Disk cache entries are replaced atomically.
 Startup fetches missing entries and refreshes heroes, items and build tags
 independently once each cache entry reaches 24 hours. To refresh all three
 after a patch, prefix the run command with `SOULLEDGER_REFRESH_ASSETS=1`.
@@ -1347,9 +1348,17 @@ Keep other results visible and retry the failed request. See the
 The buyer must be on your team. Side has no effect on the order.
 The plan and prediction share the same pre-match priors. A single worker
 loads purchase history in parallel with those priors and keeps one successful
-result per UTC day in memory. Both windows end before that day's midnight.
-The plan releases `matchup_lock` before waiting for purchases. Failures
-can be retried without restarting.
+result per UTC day in memory. Concurrent requests for that day share the
+same attempt. Both windows end before that day's midnight. The plan
+releases `matchup_lock` before waiting for purchases. After a failed query
+or a fallback to an older day, the next request retries the current day.
+
+On a failed purchase or build stats query, look for the most recent valid
+saved window among the previous 14 UTC days. Only read local files for
+these older dates. Keep the original window dates and warn how old the
+data is. A build request may also use its last valid stats, build details
+or patch notes after their hourly refresh fails. This does not change
+prediction or the way the plan loads matchup data.
 
 | Plan status | What to show |
 |---|---|
@@ -1381,12 +1390,20 @@ item carries `available` and its shop `effects`. A missing item retains its ID.
 Only `fit` and trait warnings depend on opponents. An unanswered need has
 no confirmed answer in the path.
 
+Fetch stats first, then build details in rank order, then patch notes.
+After nine seconds the client can still read saved entries but starts no
+more network calls. A partial list gets a warning if time runs out during
+lookups. The service stops waiting at 14 seconds and returns 503 if the
+worker is still blocked. The worker closes its client when it exits.
+
 Build status is `ready` with at least one result, including partial results.
-It is `insufficient_evidence` when no build has enough games. If stats loaded
-but every build lookup failed, the response retains the average and warnings
-with `status` set to `unavailable`. Failure to load the stats themselves returns
-503. A build with a malformed name, item ID or section is skipped and can be
-retried. No route changes the fields returned by `/api/items`.
+If stats loaded but every build lookup failed, keep the average and warnings
+with `status` set to `unavailable`. Empty stats for a selectable hero are
+an outage and return 503 without a saved copy. Disabled heroes with no
+games return `insufficient_evidence`. Empty stats, missing builds and
+malformed build details never overwrite a good cache entry. The caveat
+explains that games may come from earlier versions of the displayed build.
+No route changes the fields returned by `/api/items`.
 
 ## Dual-mode live companion
 

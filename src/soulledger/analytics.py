@@ -2,7 +2,7 @@
 
 import re
 import time
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass, fields
 from datetime import datetime
 from typing import Any, Literal, TypeVar
@@ -108,6 +108,24 @@ class Build:
 
 
 T = TypeVar("T", HeroCounterStats, HeroSynergyStats, ItemWpaStats, HeroBuildStats)
+Saved = TypeVar("Saved")
+
+
+def previous_window(
+    start: int, read: Callable[[int], Saved]
+) -> tuple[int, Saved] | None:
+    """Try the last two weeks of daily cache keys, newest first, without fetching."""
+    for days in range(1, 15):
+        earlier = start - days * DAY
+        try:
+            return earlier, read(earlier)
+        except ValueError:
+            continue
+    return None
+
+
+class NoBuildStats(ValueError):
+    """No games for the requested hero in a build stats response."""
 
 
 def _stats(
@@ -117,6 +135,7 @@ def _stats(
     filters: Filters,
     ttl_s: float | None,
     require_data: bool = False,
+    cache_only: bool = False,
     **params: Any,
 ) -> list[T]:
     # Validate before caching. A completed day's response never expires.
@@ -141,6 +160,12 @@ def _stats(
                     and not 0 <= row.players <= row.matches
                 ):
                     raise ValueError("Invalid community build player count")
+            if model is HeroBuildStats:
+                heroes = set(params["hero_ids"].split(","))
+                if not any(
+                    str(row.hero_id) in heroes and row.matches for row in result
+                ):
+                    raise NoBuildStats("No community build games")
             if require_data and not any(getattr(row, played) for row in result):
                 raise ValueError(f"No matches for {endpoint}")
         return result
@@ -148,6 +173,8 @@ def _stats(
     return client.get_json(
         f"/v1/analytics/{endpoint}",
         params={**filters.params(), **params},
+        stale_if_error=model is HeroBuildStats,
+        cache_only=cache_only,
         ttl_s=ttl_s,
         parse=parse,
     )
@@ -239,6 +266,7 @@ def hero_build_stats(
     game_mode: GameMode = "normal",
     min_matches: int = 20,
     ttl_s: float | None = DEFAULT_TTL_S,
+    cache_only: bool = False,
 ) -> list[HeroBuildStats]:
     return _stats(
         client,
@@ -247,6 +275,7 @@ def hero_build_stats(
         filters,
         ttl_s,
         hero_ids=_ids(hero_ids),
+        cache_only=cache_only,
         game_mode=game_mode,
         min_matches=min_matches,
     )
@@ -308,12 +337,20 @@ def builds(
 
     def parse(rows: Any) -> list[Build]:
         try:
-            return [_build(row) for row in rows]
+            found = [_build(row) for row in rows]
+            if build_id is not None and not any(
+                b.hero_build_id == build_id
+                and (hero_id is None or b.hero_id == hero_id)
+                for b in found
+            ):
+                raise ValueError("Requested build missing")
+            return found
         except (AttributeError, KeyError, TypeError) as exc:
             raise ValueError("Invalid community build") from exc
 
     return client.get_json(
         "/v1/builds",
+        stale_if_error=build_id is not None,
         params={
             "hero_id": hero_id,
             "build_id": build_id,
@@ -379,7 +416,22 @@ class PurchaseHistory:
 
 def purchase_history(client: DeadlockAPIClient, cutoff: int) -> PurchaseHistory:
     """Share a single hero-bucketed query for the 14 complete days before draft."""
-    midnight = cutoff // DAY * DAY
+    return _purchase_window(client, cutoff // DAY * DAY, cache_only=False)
+
+
+def saved_purchase_history(
+    client: DeadlockAPIClient, midnight: int
+) -> PurchaseHistory | None:
+    """Find a previous daily window without another network request."""
+    saved = previous_window(
+        midnight, lambda start: _purchase_window(client, start, cache_only=True)
+    )
+    return saved[1] if saved else None
+
+
+def _purchase_window(
+    client: DeadlockAPIClient, midnight: int, *, cache_only: bool
+) -> PurchaseHistory:
     filters = Filters(midnight - 14 * DAY, midnight - 1)
 
     def parse(rows: Any) -> PurchaseHistory:
@@ -401,6 +453,7 @@ def purchase_history(client: DeadlockAPIClient, cutoff: int) -> PurchaseHistory:
 
     return client.get_json(
         "/v1/analytics/item-stats",
+        cache_only=cache_only,
         params={
             **filters.params(),
             "bucket": "hero",
