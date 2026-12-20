@@ -1,10 +1,13 @@
 """Typed game assets backed by the REST client's disk cache."""
 
+import hashlib
+import json
 import re
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
 from enum import StrEnum
 from html import unescape
+from math import isfinite
 from typing import Any, Generic, TypeVar
 
 from soulledger.api import DeadlockAPIClient
@@ -75,6 +78,14 @@ class ItemEffect:
     properties: dict[str, str | None]
 
 
+def property_number(value: str | None) -> float:
+    try:
+        number = float(value or 0)
+    except ValueError:
+        return 0
+    return number if isfinite(number) else 0
+
+
 def tooltip_text(value: object) -> str:
     if not isinstance(value, str):
         return ""
@@ -118,11 +129,56 @@ def item_effects(row: dict) -> tuple[ItemEffect, ...]:
 
 
 @dataclass(frozen=True)
+class Ability:
+    key: str
+    name: str
+    text: str
+    properties: dict[str, str]
+
+    @classmethod
+    def parse(cls, row: dict) -> "Ability":
+        description = row.get("description") or {}
+        stats = row.get("properties") or {}
+        return cls(
+            str(row["class_name"]),
+            str(row.get("name", "")),
+            " ".join(
+                tooltip_text(description[k]) for k in sorted(description) if k != "quip"
+            )
+            if isinstance(description, dict)
+            else "",
+            {
+                k: str(v["value"])
+                for k, v in stats.items()
+                if isinstance(v, dict) and "value" in v
+            }
+            if isinstance(stats, dict)
+            else {},
+        )
+
+
+def kit_version(kit: tuple[Ability, ...]) -> str:
+    """Any signature, wording or value change requires a fresh trait review."""
+    data = [(a.key, a.name, a.text, a.properties) for a in kit]
+    return hashlib.sha256(json.dumps(data, sort_keys=True).encode()).hexdigest()[:16]
+
+
+def signatures(row: dict) -> tuple[str, ...]:
+    items = row.get("items")
+    if not isinstance(items, dict):
+        return ()
+    keys = [items.get(f"signature{i}") for i in range(1, 5)]
+    return tuple(k for k in keys if isinstance(k, str))
+
+
+@dataclass(frozen=True)
 class GameAssets:
     heroes: AssetTable[Hero]
     items: AssetTable[Item]
     build_tags: AssetTable[BuildTag]
     item_effects: dict[int, tuple[ItemEffect, ...]] = field(default_factory=dict)
+    kits: dict[int, tuple[Ability, ...]] = field(default_factory=dict)
+    components: dict[int, tuple[int, ...]] = field(default_factory=dict)
 
 
 def _field(row: dict, key: str, kind: type, default=None) -> Any:
@@ -167,7 +223,8 @@ def _item(row: dict[str, Any]) -> Item | None:
         cost=_field(row, "cost", int),
         tier=_field(row, "item_tier", int),
         image_url=_image(row, "shop_image_webp", "shop_image", "image_webp", "image"),
-        shopable=_field(row, "shopable", bool, False),
+        shopable=_field(row, "shopable", bool, False)
+        and row.get("disabled") is not True,
     )
 
 
@@ -202,6 +259,10 @@ def load_assets(
             raise ValueError(f"Empty {name} catalog")
         return result
 
+    def parse_heroes(rows: Any):
+        heroes = table(rows, "heroes", _hero)
+        return heroes, {r["id"]: signatures(r) for r in rows}
+
     def parse_items(rows: Any):
         # Cache fallback can invoke this parser twice. Keep each attempt isolated.
         effects = {}
@@ -212,18 +273,47 @@ def load_assets(
                 effects[item.id] = item_effects(row)
             return item
 
-        return table(rows, "items", shop_item), effects
+        items = table(rows, "items", shop_item)
+        abilities = {
+            r["class_name"]: Ability.parse(r)
+            for r in rows
+            if r.get("type") == "ability" and isinstance(r.get("class_name"), str)
+        }
+        ids = {
+            r["class_name"]: r["id"]
+            for r in rows
+            if r.get("type") == "upgrade"
+            and isinstance(r.get("class_name"), str)
+            and r["id"] in effects
+        }
+        components = {
+            r["id"]: tuple(
+                ids[k]
+                for k in _list(r.get("component_items"))
+                if isinstance(k, str) and k in ids
+            )
+            for r in rows
+            if r.get("type") == "upgrade"
+            and r["id"] in effects
+            and r.get("component_items")
+        }
+        return items, effects, abilities, components
 
     options = dict(
         ttl_s=ttl_s, force_refresh=force_refresh, stale_if_error=stale_if_error
     )
-    heroes = client.get_json(
-        "/v1/assets/heroes", parse=lambda rows: table(rows, "heroes", _hero), **options
+    heroes, keys = client.get_json("/v1/assets/heroes", parse=parse_heroes, **options)
+    items, effects, abilities, components = client.get_json(
+        "/v1/assets/items", parse=parse_items, **options
     )
-    items, effects = client.get_json("/v1/assets/items", parse=parse_items, **options)
     tags = client.get_json(
         "/v1/assets/build-tags",
         parse=lambda rows: table(rows, "build-tags", _tag),
         **options,
     )
-    return GameAssets(heroes=heroes, items=items, build_tags=tags, item_effects=effects)
+    kits = {
+        hero: tuple(abilities[k] for k in names if k in abilities)
+        for hero, names in keys.items()
+        if names
+    }
+    return GameAssets(heroes, items, tags, effects, kits, components)

@@ -492,7 +492,7 @@ the shop no longer displays.
 
 ### Decision
 
-Use the [fifteen counter tags](ITEM_TAGS.md) for effects the buyer can
+Use the [counter tags](ITEM_TAGS.md) for effects the buyer can
 apply to an enemy or use for protection. Require visible tooltip evidence.
 Keep a reason for each distinct tag and activation mode, but count an
 item once per tag. Metal Skin's innate bullet resistance and active bullet
@@ -519,3 +519,41 @@ consider strength, triggers, availability and hero fit. English text rules
 can miss a reworded effect. Run the [shop audit](ARCHITECTURE.md#item-reason-tags-m3-1)
 after patches and check warnings for inactive overrides. A missing tag never prevents the service from loading an
 otherwise valid item. The public item schema stays unchanged.
+
+
+## ADR-015: Keep draft counters separate from standalone build ranking
+
+**Status:** Accepted
+**Date:** 2026-12-19
+
+### Context
+
+A player may want a community build without entering an enemy roster.
+At hero select there is no inventory or economy to support a modeled
+next-item win change. A minor resistance bonus can also appear on an
+item whose main effect is unrelated to the threat.
+
+### Decision
+
+Keep the choices independent. Rank builds by their own record and
+popularity by default, with enemy fit as additional context. For draft
+counters, combine reviewed hero abilities, whole-match threat ranking,
+displayed effect strength and observed purchases by the player's hero.
+Use a short list of reviewed uses with specific triggers. Return fewer
+items when evidence is weak. Preserve the normal build when no need
+stands out. Reserve modeled win changes for M3-2.
+
+Extend ADR-014 with anti-tank, movement slow and reveal. Owner-confirmed
+buyer protection resolves the wording of Heroic Aura and Celestial
+Blessing. Keep their required tooltip cues. Record Leech's mitigation
+of enemy anti-heal without a new tag because the draft planner cannot
+establish incoming anti-heal or a lifesteal build.
+
+### Consequences
+
+Purchase frequency can favor familiar items. It cannot establish causation.
+A patch can temporarily reduce coverage until the affected heroes and
+items are reviewed. Expose unknowns by name. Keep the build browser
+available if purchase history or opponent information is missing.
+See [ranking details](ARCHITECTURE.md#draft-buy-plan-m3-3) and
+[the purchase comparison](BUY_PLANS.md).

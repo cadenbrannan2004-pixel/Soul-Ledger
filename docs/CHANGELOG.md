@@ -67,6 +67,12 @@ Do not edit between the markers.
 
 ### Milestone 3: Counter-Item & Community Build Recommender
 
+- M3-3: added a Python [draft buy plan](BUY_PLANS.md) with named enemy
+  reasons, timing, component paths and hero-specific purchase evidence.
+  The patch audit covers [44 reviewed heroes](HERO_TRAITS.md) and
+  [173 items](ITEM_TAGS.md). Added anti-tank, movement slow and reveal.
+  Recorded the owner’s item clarifications and independent build browsing
+  decision. The endpoint and panel remain with M4-13 and M4-10.
 - M3-1: added fifteen buyer-facing counter tags from shop tooltips. The
   [full shop table](ITEM_TAGS.md) lists 85 tagged items and 88 untagged
   items. It preserves each activation mode. The patch audit reports

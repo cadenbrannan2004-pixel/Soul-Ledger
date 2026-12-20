@@ -38,12 +38,13 @@ a desktop executable (Tauri or Electron) without changing the core.
    - **Win probability** driven by both 6-hero rosters and the live game state and economy.
    - **"Who Counters You" threat panel**: ranks the enemy heroes most dangerous to your hero,
      says why, and alerts on power spikes (a key threat finishes a major item or pulls ahead).
-   - **Counter-item and next-item recommender**: the items to buy now against this enemy
-     roster and their builds, each with a one-line reason tag (anti-heal, silence or curse,
-     spirit or bullet resist), soul cost, slot (Weapon, Vitality, Spirit) and modeled `+Win%`.
+   - **Counter-item and next-item recommender**: optional [draft purchases](BUY_PLANS.md)
+     name the enemies they answer and include timing, activation, tier, soul cost
+     and slot. Live next-item estimates add modeled `+Win%` when supported.
    - **Community build recommender**: ranks real community builds (`/v1/builds`,
-     `/v1/analytics/hero-build-stats?hero_ids=...`) for your hero against the enemy roster and
-     shows the in-game Build ID, a fit score with its rationale, ability order and item path.
+     `/v1/analytics/hero-build-stats?hero_ids=...`) for your hero by win rate and popularity.
+     Browse independently of the buy plan. Show the in-game Build ID, ability order
+     and item path, with enemy fit and rationale as optional context.
    - **Two live modes**, because the API cannot see every game in real time:
      - **0:00 Instant Matchup Mode**: works from hero select with no delay. Load or pick the
        12 heroes and your own; get draft win probability, who counters you, the recommended
@@ -140,16 +141,17 @@ hand. CI fails if it is stale.
 | Module | Lines | Status |
 | --- | ---: | --- |
 | `src/soulledger/__init__.py` | 0 | stub |
-| `src/soulledger/analytics.py` | 246 | implemented |
+| `src/soulledger/analytics.py` | 281 | implemented |
 | `src/soulledger/api.py` | 273 | implemented |
-| `src/soulledger/assets.py` | 184 | implemented |
+| `src/soulledger/assets.py` | 264 | implemented |
 | `src/soulledger/baseline.py` | 220 | implemented |
+| `src/soulledger/buy_plan.py` | 456 | implemented |
 | `src/soulledger/config.py` | 16 | implemented |
 | `src/soulledger/dataset.py` | 212 | implemented |
 | `src/soulledger/explain.py` | 200 | implemented |
 | `src/soulledger/features.py` | 226 | implemented |
 | `src/soulledger/ingest.py` | 174 | implemented |
-| `src/soulledger/recommender.py` | 181 | implemented |
+| `src/soulledger/recommender.py` | 231 | implemented |
 | `src/soulledger/service/__init__.py` | 0 | stub |
 | `src/soulledger/service/app.py` | 111 | implemented |
 | `src/soulledger/service/live.py` | 0 | stub |
@@ -158,23 +160,25 @@ hand. CI fails if it is stale.
 | `src/soulledger/threats.py` | 147 | implemented |
 | `src/soulledger/timeline.py` | 179 | implemented |
 | `src/soulledger/train_win_model.py` | 264 | implemented |
+| `src/soulledger/traits.py` | 498 | implemented |
 
-19 modules: 16 implemented, 3 stub. Lines are non-empty lines.
+21 modules: 18 implemented, 3 stub. Lines are non-empty lines.
 
 ### Test inventory (`tests/`)
 
 | Test file | Tests |
 | --- | ---: |
-| `tests/test_analytics.py` | 8 |
+| `tests/test_analytics.py` | 10 |
 | `tests/test_api.py` | 29 |
 | `tests/test_assets.py` | 10 |
 | `tests/test_baseline.py` | 7 |
+| `tests/test_buy_plan.py` | 9 |
 | `tests/test_config.py` | 4 |
 | `tests/test_dataset.py` | 10 |
 | `tests/test_explain.py` | 12 |
 | `tests/test_features.py` | 10 |
 | `tests/test_ingest.py` | 10 |
-| `tests/test_item_tags.py` | 13 |
+| `tests/test_item_tags.py` | 15 |
 | `tests/test_probe_live_api.py` | 13 |
 | `tests/test_service.py` | 28 |
 | `tests/test_snapshot_assets.py` | 1 |
@@ -184,7 +188,7 @@ hand. CI fails if it is stale.
 | `tests/test_timeline.py` | 14 |
 | `tests/test_train_win_model.py` | 8 |
 
-230 tests in 18 files.
+243 tests in 19 files.
 
 ### Milestone progress (`docs/MILESTONES.md`)
 
@@ -193,12 +197,12 @@ hand. CI fails if it is stale.
 | Milestone 0: Project Foundation & Living Bible | 7/7 | complete |
 | Milestone 1: Data Layer, Game Assets & Deadlock API Clients | 7/7 | complete |
 | Milestone 2: Win Probability, Threat & Explainability Engine | 8/8 | complete |
-| Milestone 3: Counter-Item & Community Build Recommender | 1/4 | in progress |
+| Milestone 3: Counter-Item & Community Build Recommender | 2/4 | in progress |
 | Milestone 4: Section 1 MVP — Live In-Game Companion Web App | 4/14 | in progress |
 | Milestone 5: Section 2 — Post-Match Companion | 0/6 | planned |
 | Milestone 6: Section 3 — Build Playground & Desktop Packaging | 0/5 | planned |
 
-27/51 cards complete across 7 milestones.
+28/51 cards complete across 7 milestones.
 
 ### Architecture decisions (`docs/DECISIONS.md`)
 
@@ -218,6 +222,7 @@ hand. CI fails if it is stale.
 | ADR-012 | Hero-select predictions with an unknown side | Accepted |
 | ADR-013 | Ship the win model in Git | Accepted |
 | ADR-014 | Use buyer-facing counter tags from item tooltips | Accepted |
+| ADR-015 | Keep draft counters separate from standalone build ranking | Accepted |
 
-14 ADRs recorded.
+15 ADRs recorded.
 <!-- AUTO-SYNC:END -->

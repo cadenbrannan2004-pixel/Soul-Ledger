@@ -58,8 +58,8 @@ def test_complete_recorded_shop_and_review_table(audit, rows, tmp_path):
     "name, expected",
     [
         ("Healbane", {Tag.ANTI_HEAL: "passive"}),
-        ("Decay", {Tag.ANTI_HEAL: "active"}),
-        ("Crippling Headshot", {Tag.ANTI_HEAL: "passive"}),
+        ("Decay", {Tag.ANTI_TANK: "active", Tag.ANTI_HEAL: "active"}),
+        ("Crippling Headshot", {Tag.ANTI_TANK: "passive", Tag.ANTI_HEAL: "passive"}),
         ("Cheat Death", {Tag.BULLET_DEFENSE: "innate", Tag.CLEANSE: "passive"}),
         ("Cursed Relic", {Tag.SILENCE: "active", Tag.DISARM: "active"}),
         (
@@ -71,9 +71,19 @@ def test_complete_recorded_shop_and_review_table(audit, rows, tmp_path):
             },
         ),
         ("Fury Trance", {Tag.SPIRIT_RESIST: "active"}),
-        ("Slowing Hex", {Tag.MOBILITY_LOCK: "active"}),
-        ("Colossus", {Tag.BULLET_DEFENSE: "active", Tag.SPIRIT_RESIST: "active"}),
-        ("Bullet Resist Shredder", {Tag.BULLET_DEFENSE: "innate"}),
+        ("Slowing Hex", {Tag.SLOW: "active", Tag.MOBILITY_LOCK: "active"}),
+        (
+            "Colossus",
+            {
+                Tag.SLOW: "active",
+                Tag.BULLET_DEFENSE: "active",
+                Tag.SPIRIT_RESIST: "active",
+            },
+        ),
+        (
+            "Bullet Resist Shredder",
+            {Tag.ANTI_TANK: "passive", Tag.BULLET_DEFENSE: "innate"},
+        ),
         ("Divine Barrier", {Tag.BARRIER: "active", Tag.CLEANSE: "active"}),
         ("Spirit Shielding", {Tag.BARRIER: "passive", Tag.SPIRIT_RESIST: "passive"}),
         (
@@ -92,17 +102,37 @@ def test_complete_recorded_shop_and_review_table(audit, rows, tmp_path):
                 Tag.ANTI_HEAL: "active",
             },
         ),
-        ("Spirit Shredder", {}),
+        (
+            "Spirit Shredder",
+            {
+                Tag.ANTI_TANK: "passive",
+            },
+        ),
         ("Leech", {}),
         ("Golden Goose Egg", {}),
         ("Seraphim Wings", {}),
-        ("Weakening Headshot", {}),
+        (
+            "Weakening Headshot",
+            {
+                Tag.ANTI_TANK: "passive",
+            },
+        ),
         ("Refresher", {}),  # Positive old stats missing from the tooltip.
         ("Monster Rounds", {}),  # NPC armor only.
         ("Healing Booster", {}),
         ("Healing Nova", {}),
-        ("Celestial Blessing", {}),
-        ("Heroic Aura", {}),
+        (
+            "Celestial Blessing",
+            {
+                Tag.CLEANSE: "active",
+            },
+        ),
+        (
+            "Heroic Aura",
+            {
+                Tag.BULLET_DEFENSE: "passive",
+            },
+        ),
         ("Rapid Rounds", {}),
     ],
 )
@@ -209,7 +239,7 @@ def test_audit_warns_about_missing_and_reworked_overrides(audit, rows):
     assert "Shadow Strike" in warnings[2319629810] and "missing" in warnings[2319629810]
     assert "Vortex Web" in warnings[1152158042] and "cue" in warnings[1152158042]
     output = audit.report(current)
-    assert "overrides supply 0" in output
+    assert "overrides supply 2" in output
     assert "A melee hit from stamina stealth" not in output
     assert "The active applies Slowing Hex" not in output
     assert all(message in output for message in warnings.values())
@@ -298,3 +328,43 @@ def test_enemy_mention_does_not_turn_a_self_cost_into_a_counter(key, value):
         {key: value},
     )
     assert item_reasons(123, (effect,)) == ()
+
+
+@pytest.mark.parametrize(
+    "tag, names",
+    [
+        (
+            Tag.ANTI_TANK,
+            [
+                "Armor Piercer",
+                "Tankbuster",
+                "Bullet Resist Shredder",
+                "Spirit Shredder",
+                "Mystic Vulnerability",
+                "Siphon Bullets",
+                "Toxic Bullets",
+            ],
+        ),
+        (Tag.SLOW, ["Slowing Bullets", "Mystic Slow", "Cold Front"]),
+        (Tag.REVEAL, ["Stalker"]),
+    ],
+)
+def test_draft_counters(rows, tag, names):
+    tagged = {
+        r["name"]
+        for r in rows
+        if tag in {reason.tag for reason in item_reasons(r["id"], item_effects(r))}
+    }
+    assert set(names) <= tagged
+    assert tagged.isdisjoint(
+        {"Shadow Weave", "Cheat Death", "Enduring Speed", "Healing Booster"}
+    )
+
+
+def test_self_penalties_are_not_hostile_slows_or_shred():
+    effect = ItemEffect(
+        "active",
+        "Apply a movement slow to yourself.",
+        {"SlowPercent": "30", "BulletResistReduction": "-10"},
+    )
+    assert item_reasons(1, (effect,)) == ()

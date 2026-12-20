@@ -182,3 +182,39 @@ def test_wpa_omits_unspecified_heroes_and_rejects_empty_list(recorded):
     with pytest.raises(ValueError, match="hero ID"):
         api.item_wpa_stats(client, hero_ids=[])
     assert len(requests) == 1
+
+
+def test_purchase_history_is_hero_specific_cached_and_pre_draft(recorded):
+    client, requests, _ = recorded
+    stats = api.purchase_history(client, 1797485444)
+    assert stats.by_hero[13][98582110] == 5456
+    assert stats.by_hero[6][98582110] == 808782
+    assert stats.window_end == 1797465599
+    assert dict(requests[0].url.params) == {
+        "bucket": "hero",
+        "min_matches": "20",
+        "game_mode": "normal",
+        "min_unix_timestamp": "1796256000",
+        "max_unix_timestamp": "1797465599",
+    }
+    assert api.purchase_history(client, 1797486000) == stats
+    assert len(requests) == 1
+
+
+@pytest.mark.parametrize(
+    "bad",
+    [
+        None,
+        [{"bucket": 1, "item_id": 2, "matches": False}],
+        [{"bucket": 1, "item_id": 2, "matches": 30}] * 2,
+    ],
+)
+def test_purchase_history_rejects_invalid_counts(tmp_path, bad):
+    with DeadlockAPIClient(
+        cache_dir=tmp_path,
+        transport=httpx.MockTransport(
+            lambda _: httpx.Response(200, json=bad if bad is not None else {})
+        ),
+    ) as client:
+        with pytest.raises(ValueError):
+            api.purchase_history(client, 1797485444)
