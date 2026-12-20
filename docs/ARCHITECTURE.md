@@ -1182,7 +1182,9 @@ The Deadlock Wiki decides which abilities each protection works on.
 date, the conflicts and the rules still unconfirmed. `CONTROL_GAPS` in
 `buy_plan.py` holds the exceptions: Debuff Reducer misses Dynamo, Apollo and
 Bebop, and Reactive Barrier misses Nurse Harrow. Recheck them after kit
-changes. A reason says when control only starts with an upgrade.
+changes. A reason says "after upgrade" when an enemy's only control is a silence
+that needs one. The Doorman gets no such label for Debuff Reducer. The stuns it
+shortens need upgrades, but it also shortens his Call Bell slow from the start.
 
 Only name a reviewed cast in `LOCKABLE` for [Slowing Hex](https://deadlock.wiki/Slowing_Hex).
 Vyper's slide remains usable. Baba can lose her charged jump while her stance

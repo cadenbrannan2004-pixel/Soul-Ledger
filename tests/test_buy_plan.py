@@ -498,6 +498,18 @@ def test_combined_reasons_name_both_target_groups(catalog, name, mechanism):
     assert "healing" in buy.reason and "McGinnis" in buy.reason
 
 
+def test_purchases_run_from_cheapest_to_dearest(catalog):
+    assets, history = catalog
+    plan = buy_plan(draft(13, [11, 80, 6, 20, 10, 72]), 13, EMPTY, assets, history)
+    # Bullet Resist Shredder answers the strongest need here, but Rebuttal is cheaper.
+    assert [(p.item.name, p.item.cost) for p in plan.purchases] == [
+        ("Rebuttal", 800),
+        ("Bullet Resist Shredder", 1600),
+        ("Knockdown", 3200),
+        ("Toxic Bullets", 3200),
+    ]
+
+
 def test_five_item_limit_compares_each_need_to_its_threshold(catalog):
     assets, _ = catalog
     # Six needs qualify. Grey Talon counters Billy and Haze has a well-supported

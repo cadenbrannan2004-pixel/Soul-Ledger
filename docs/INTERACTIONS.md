@@ -96,7 +96,6 @@ Each matches the current rule, so nothing changed.
 | Baba loses the charged jump only | The high jump charge is disabled while Granny Long Legs is active |
 | Knockdown answers flight | [Knockdown](https://deadlock.wiki/Knockdown) stuns longer in the air |
 | Stalker tracks after a close-range hit | [Stalker](https://deadlock.wiki/Stalker) has an 8m trigger and reveals wounded enemies through walls |
-| Celestial Blessing cleanses | [The cleanse](https://deadlock.wiki/Celestial_Blessing) covers the team. Nothing names the buyer |
 
 ## Unconfirmed
 
@@ -104,7 +103,11 @@ These rest on the live API text, our review or the owner. Nothing changed.
 
 - [Slowing Hex](https://deadlock.wiki/Slowing_Hex) blocking Flame Dash, Leaping Slash, Slice and
   Dice, Flying Slash, Dust Devil, Sanguine Retreat, Stalker's Mark and Flawless Advance.
-  The search named Shiv on the page without naming the ability.
+  The search named Shiv on the page without naming the ability. The live API marks all
+  eight casts as movement abilities, with Stalker's Mark marked on its separate teleport
+  step, and the Slowing Hex tooltip silences movement-based abilities.
+- [Celestial Blessing](https://deadlock.wiki/Celestial_Blessing) cleansing the buyer. The
+  search quoted a cleanse for the team without naming the buyer. The owner confirms both.
 - Haze as the only stealth hero, and Stalker tracking her while hidden.
 - The four flight heroes, ten healing heroes and fourteen mobile heroes.
 - The resist theft in the [Shadow Strike](https://deadlock.wiki/Shadow_Strike) override.

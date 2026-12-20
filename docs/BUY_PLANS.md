@@ -41,7 +41,9 @@ rules and raw weights it would drop 36 and 3. Dividing by each need's threshold
 reduced those counts to 18 and 1. Before price ordering, a lone flyer ranked
 first in 355 of 1,867 plans that included that flyer and at least one other
 purchase. It outranked a need shared by three or more enemies in 317 of the
-1,457 plans with both kinds of purchase.
+1,457 plans with both kinds of purchase. Both counts follow the plan's real order,
+where item score and then ID settle equal needs. A lone flyer and two healers, for
+example, both score exactly 1. Counting only clear leads gives 334 and 303.
 
 Of the revised plans, 81 were empty, 655 had one item, 1,784 had two, 1,942
 had three, 1,139 had four and 399 had five. All passed checks for price order,
