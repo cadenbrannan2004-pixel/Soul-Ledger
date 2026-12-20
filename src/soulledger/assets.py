@@ -179,6 +179,7 @@ class GameAssets:
     item_effects: dict[int, tuple[ItemEffect, ...]] = field(default_factory=dict)
     kits: dict[int, tuple[Ability, ...]] = field(default_factory=dict)
     components: dict[int, tuple[int, ...]] = field(default_factory=dict)
+    ability_names: dict[int, str] = field(default_factory=dict)
 
 
 def _field(row: dict, key: str, kind: type, default=None) -> Any:
@@ -297,13 +298,18 @@ def load_assets(
             and r["id"] in effects
             and r.get("component_items")
         }
-        return items, effects, abilities, components
+        ability_names = {
+            r["id"]: r["name"]
+            for r in rows
+            if r.get("type") == "ability" and r.get("id") and r.get("name")
+        }
+        return items, effects, abilities, components, ability_names
 
     options = dict(
         ttl_s=ttl_s, force_refresh=force_refresh, stale_if_error=stale_if_error
     )
     heroes, keys = client.get_json("/v1/assets/heroes", parse=parse_heroes, **options)
-    items, effects, abilities, components = client.get_json(
+    items, effects, abilities, components, ability_names = client.get_json(
         "/v1/assets/items", parse=parse_items, **options
     )
     tags = client.get_json(
@@ -316,4 +322,4 @@ def load_assets(
         for hero, names in keys.items()
         if names
     }
-    return GameAssets(heroes, items, tags, effects, kits, components)
+    return GameAssets(heroes, items, tags, effects, kits, components, ability_names)
