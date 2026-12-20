@@ -68,7 +68,7 @@ Average 52.5%. Kept 4 of 5 between periods. Sensible. The spirit slam build hold
 
 ### Haze (popular, 1,013,230 games)
 
-Average 55.1%. Kept 5 of 5 between periods. Sensible. Gun carries lead, with one Fixation-first build. The two old favorites still win after the patch and carry the date flag. The long-popular Parzelion build ranks seventh at 55.5%, level with the average once luck is allowed for.
+Average 55.1%. Kept 5 of 5 between periods. Sensible. Gun carries lead, with one Fixation-first build. The three older builds still win after the patch and carry the date flag. The long-popular Parzelion build ranks seventh at 55.5%, level with the average once luck is allowed for.
 
 | Build ID | Name | Games | Players | Win rate | Share | Score | Maxed first | Updated |
 |---:|---|---:|---:|---:|---:|---:|---|---|
