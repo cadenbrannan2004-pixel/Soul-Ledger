@@ -92,6 +92,8 @@ MIN_STAT = {
     "MagicResistReduction": 8,
     "TechArmorDamageReduction": 8,
 }
+# Not a need: enemies whose control an item only answers once they upgrade it.
+AFTER_UPGRADE = "After an upgrade"
 # Fury Trance resists spirit damage but silences the buyer. M3-3 skips it too.
 EXCLUDED = {1409190604}
 
@@ -260,6 +262,7 @@ def _answers(
 ) -> dict[str, set[int]]:
     """Enemies an item works on by need, however many effects it has for that need."""
     found: dict[str, set[int]] = {}
+    protections = set()
     for effect in assets.item_effects.get(item_id, ()):
         reasons = {}
         for reason in item_reasons(item_id, (effect,)):
@@ -281,10 +284,18 @@ def _answers(
         shields = [t for t in (Tag.CC_IMMUNITY, Tag.DEBUFF_RESIST) if t in reasons]
         if reasons.get(Tag.BARRIER) == "VexBarrierCombatBarrier":
             shields.append(Tag.CLEANSE if Tag.CLEANSE in reasons else Tag.BARRIER)
+        protections.update(shields)
         for tag in shields:
             found.setdefault("Crowd control", set()).update(
                 enemies.keys() - CONTROL_GAPS.get(tag, set())
             )
+    # Debuff resist shortens Paradox's upgraded silence but not the swap.
+    if protections == {Tag.DEBUFF_RESIST}:
+        found[AFTER_UPGRADE] = {
+            key
+            for key, traits in enemies.items()
+            if traits & CONTROL == {"Upgraded silence", "Swap"}
+        }
     return found
 
 
@@ -299,6 +310,10 @@ def _fit(
     def label(answer, targets) -> str:
         notes = ["optional"] if answer.optional else []
         hit = answer.enemy_ids
+        if need == "Crowd control" and (
+            later := works[answer.item_id].get(AFTER_UPGRADE)
+        ):
+            notes.append(f"{names(later)} after an upgrade")
         missed = tuple(key for key in targets if key not in hit)
         if missed and len(missed) < len(hit):
             notes.append(f"not {names(missed)}")

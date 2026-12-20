@@ -318,7 +318,7 @@ def test_control_credits_only_items_that_work_on_each_hero(assets, name, fails_o
     assert {k for a in note.answers for k in a.enemy_ids} == works
     assert set(note.unanswered) == fails_on
     assert (name in note.text) == bool(works)
-    assert ("(not H" in note.text) == bool(works and fails_on)
+    assert ("not H" in note.text) == bool(works and fails_on)
     assert ("No confirmed answer" in note.text) == bool(fails_on)
     # Paradox's swap needs no upgrade. Drifter's silence does.
     assert "after an upgrade for H64)" in note.text
@@ -370,6 +370,20 @@ def test_fit_labels_items_the_author_marked_optional(assets):
     assert (
         "Unstoppable (optional), Reactive Barrier (not H87), "
         "Indomitable (optional, not H11, H77)." in note.text
+    )
+
+
+def test_paradox_needs_an_upgrade_only_for_debuff_resist(assets):
+    note = fit(
+        assets,
+        {PARADOX: CONTROLLERS[PARADOX], SEVEN: {"Stun"}, DYNAMO: {"Stun"}},
+        "Debuff Reducer",
+        "Unstoppable",
+        "Reactive Barrier",
+    )["Crowd control"]
+    assert note.text == (
+        "Crowd control from H10, Seven, H11: Debuff Reducer (H10 after an upgrade, "
+        "not H11), Unstoppable, Reactive Barrier."
     )
 
 

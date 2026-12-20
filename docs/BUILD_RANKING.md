@@ -37,7 +37,7 @@ the test on November 6 to 14 and 15 to 23, which played no part in the choice.
 
 The exact number matters little. Anything from about 100 to 500 performs almost
 the same: in both tests the error stays within 1.4% of the best. A separate
-October check by the reviewer favored 300, with 200 within 0.5% of it.
+October check favored 300, with 200 within 0.5% of it.
 
 | Top five per hero, 44 heroes | December | November check | Across the November 26 patch |
 |---|---:|---:|---:|
@@ -85,6 +85,10 @@ Items found only in sections the author marked optional are labeled, for example
 "Unstoppable (optional)". This matters: against all 43 other heroes, 217 of the 220
 listed builds hold a crowd control answer, but only 125 have one outside their
 optional sections. Fury Trance never counts, because it silences the buyer.
+
+Debuff resistance shortens Paradox's silence, which needs an upgrade, but not the swap.
+An item that relies on it therefore reads "Debuff Reducer (Paradox after an upgrade)",
+matching the buy plan. Unstoppable and the barriers work on the swap from the start.
 
 Counterspell, Ethereal Shift and manual cleanses, for example, are not credited
 against crowd control.
