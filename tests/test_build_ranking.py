@@ -15,6 +15,7 @@ from soulledger.api import DeadlockAPIClient
 from soulledger.assets import Hero, load_assets
 from soulledger.build_ranking import rank_builds, score
 from soulledger.recommender import Tag, shop_reasons
+from soulledger.traits import REVIEWS
 
 FIXTURES = Path(__file__).with_name("fixtures")
 KELVIN, SEVEN, ABRAMS, HAZE = 12, 2, 6, 13
@@ -397,6 +398,36 @@ def test_upgrade_labels_do_not_repeat_the_same_target(assets):
     assert "Debuff Reducer (only H10 after an upgrade)." in note.text
     note = fit(assets, {DRIFTER: CONTROLLERS[DRIFTER]}, "Unstoppable")["Crowd control"]
     assert note.text == "Crowd control from H64 (after an upgrade): Unstoppable."
+
+
+@pytest.mark.parametrize(
+    "heroes,expected",
+    [
+        (
+            (PARADOX, HAZE, DYNAMO, APOLLO, BEBOP),
+            "Crowd control from Paradox, Haze, Dynamo, Apollo, Bebop: "
+            "Debuff Reducer (Paradox after an upgrade, not Dynamo, Apollo, Bebop). "
+            "No confirmed answer to Dynamo, Apollo, Bebop (looked for immunity, "
+            "20% debuff resist, or a barrier or cleanse that control triggers).",
+        ),
+        (
+            (PARADOX,),
+            "Crowd control from Paradox: Debuff Reducer (Paradox after an upgrade).",
+        ),
+        (
+            (DRIFTER,),
+            "Crowd control from Drifter (after an upgrade): Debuff Reducer.",
+        ),
+    ],
+)
+def test_debuff_reducer_labels_only_the_control_that_needs_an_upgrade(
+    assets, heroes, expected
+):
+    traits = CONTROLLERS | {HAZE: {"Sleep"}}
+    for key in heroes:
+        assets.heroes.by_id[key] = Hero(key, REVIEWS[key].name, None, None, True)
+    enemies = {key: traits[key] for key in heroes}
+    assert fit(assets, enemies, "Debuff Reducer")["Crowd control"].text == expected
 
 
 @pytest.mark.parametrize(

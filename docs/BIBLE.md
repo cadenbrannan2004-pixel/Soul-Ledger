@@ -173,7 +173,7 @@ hand. CI fails if it is stale.
 | `tests/test_api.py` | 29 |
 | `tests/test_assets.py` | 11 |
 | `tests/test_baseline.py` | 7 |
-| `tests/test_build_ranking.py` | 26 |
+| `tests/test_build_ranking.py` | 27 |
 | `tests/test_buy_plan.py` | 24 |
 | `tests/test_config.py` | 4 |
 | `tests/test_dataset.py` | 10 |
@@ -190,7 +190,7 @@ hand. CI fails if it is stale.
 | `tests/test_timeline.py` | 14 |
 | `tests/test_train_win_model.py` | 8 |
 
-289 tests in 20 files.
+290 tests in 20 files.
 
 ### Milestone progress (`docs/MILESTONES.md`)
 
