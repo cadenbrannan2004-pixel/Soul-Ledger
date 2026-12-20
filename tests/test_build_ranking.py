@@ -1,4 +1,4 @@
-"""Kelvin's builds from December 5-18, 2026, trimmed to nine with authors removed."""
+"""Kelvin's builds from December 5-18, 2026, trimmed to ten with authors removed."""
 
 import ast
 import copy
@@ -20,12 +20,21 @@ FIXTURES = Path(__file__).with_name("fixtures")
 KELVIN, SEVEN, ABRAMS, HAZE = 12, 2, 6, 13
 WINDOW = Filters(1796428800, 1797638399)
 EDIT, ORIGINAL, OUTSIDER = 986185, 958868, 229306
+# Both run past a full ability order, and the second adds other heroes' abilities.
+RESTARTS, MIXED = 632805, 981504
+KIT = ("Frost Grenade", "Ice Path", "Arctic Beam", "Frozen Shelter")
 
 
 @pytest.fixture
 def data():
     recorded = json.loads((FIXTURES / "kelvin-builds.json").read_text())
-    return copy.deepcopy(recorded) | {"big-days": [], "patches": [], "requests": []}
+    quiet = dict(pub_date="2026-12-18T18:00:00Z", source="steam", content="- Fixes")
+    return copy.deepcopy(recorded) | {
+        "big-days": [],
+        "patches": [quiet],
+        "requests": [],
+        "down": set(),
+    }
 
 
 @pytest.fixture
@@ -35,7 +44,14 @@ def client(tmp_path, data):
         name = request.url.path.split("/")[-1]
         rows = {
             "heroes": [
-                dict(id=i, name=n, player_selectable=True)
+                dict(
+                    id=i,
+                    name=n,
+                    player_selectable=True,
+                    items={f"signature{k}": a for k, a in enumerate(KIT, 1)}
+                    if i == KELVIN
+                    else {},
+                )
                 for i, n in (
                     (KELVIN, "Kelvin"),
                     (SEVEN, "Seven"),
@@ -45,7 +61,7 @@ def client(tmp_path, data):
             ],
             "items": json.loads((FIXTURES / "shop-items.json").read_text())
             + [
-                dict(id=int(k), name=v, type="ability")
+                dict(id=int(k), name=v, type="ability", class_name=v)
                 for k, v in data["abilities"].items()
             ],
             "build-tags": [],
@@ -57,6 +73,8 @@ def client(tmp_path, data):
             # An ID alone can match another hero's build, so both are required.
             assert request.url.params["hero_id"] == str(KELVIN)
             wanted = int(request.url.params["build_id"])
+            if wanted in data["down"]:
+                return httpx.Response(500)
             rows = [
                 r for r in data["builds"] if r["hero_build"]["hero_build_id"] == wanted
             ]
@@ -87,17 +105,25 @@ def test_ranks_recorded_builds_without_a_roster_or_buy_plan(client, assets):
     best = ranking.builds[0]
     assert (best.matches, best.players, best.name) == (16055, 6882, "kelvin tyy edit")
     assert best.win_rate == pytest.approx(8730 / 16055)
-    assert best.pick_share == pytest.approx(16055 / 99171)
+    assert best.pick_share == pytest.approx(16055 / 99749)
     assert best.proven and not best.fit
     assert (
         "54.4% of 16,055 games across 6,882 players" in best.reason
-        and "Kelvin" in best.reason
+        and "average for Kelvin among players using a community build" in best.reason
     )
     assert "who plays it" in ranking.caveat
     assert ranking.window_start == WINDOW.min_unix_timestamp
     source = ast.parse(Path(build_ranking.__file__).read_text())
     imported = {n.module for n in ast.walk(source) if isinstance(n, ast.ImportFrom)}
     assert "soulledger.buy_plan" not in imported
+
+
+def test_just_short_of_proven_is_not_proven(client, assets, data):
+    data["stats"][1]["wins"] += 150
+    first, second = rank(client, assets).builds[:2]
+    assert first.proven and not second.proven
+    assert -0.005 < second.score < 0
+    assert "within the range luck could explain" in second.reason
 
 
 def test_lucky_records_stay_below_proven_builds():
@@ -108,6 +134,7 @@ def test_lucky_records_stay_below_proven_builds():
         return score(row, average)
 
     proven = value(5300, 10000, 4000)
+    assert proven == pytest.approx(0.03 * 4000 / 4200 - 1 / 4200**0.5)
     assert value(20, 20, 20) < 0 < proven
     assert value(123, 162, 14, 0.492) < 0  # A real Vindicta build: 75.9% by 14 people.
     assert value(530, 1000, 400) < proven
@@ -133,6 +160,39 @@ def test_copies_fold_into_the_higher_ranked_build(client, assets, data):
     assert ORIGINAL in ids(ranking) and not ranking.builds[0].copies
 
 
+@pytest.mark.parametrize("build_id", [RESTARTS, MIXED])
+def test_steps_left_after_a_full_ability_order_are_dropped(
+    client, assets, data, build_id
+):
+    source = next(
+        r["hero_build"]["details"]["ability_order"]["currency_changes"]
+        for r in data["builds"]
+        if r["hero_build"]["hero_build_id"] == build_id
+    )
+    assert len(source) == 32
+
+    def steps():
+        build = next(
+            b for b in rank(client, assets, limit=10).builds if b.build_id == build_id
+        )
+        assert build_ranking._first_max(build) == 18921423
+        return [(s.ability_id, s.unlock) for s in build.ability_order]
+
+    original = [(c["ability_id"], c["currency_type"] == 2) for c in source[:16]]
+    assert steps() == original
+    # Deadman Danny 892135 starts over without unlocking anything again.
+    source[16:] = [c for c in source[16:] if c["currency_type"] == 1]
+    client.cache_dir /= "upgrades"
+    assert steps() == original
+    # A short first run isn't topped up from the second.
+    del source[15]
+    client.cache_dir /= "short"
+    assert steps() == original[:15]
+    # An incomplete kit can't show which abilities belong to the hero.
+    assets.kits[KELVIN] = assets.kits[KELVIN][:3]
+    assert steps()[:15] == original[:15]
+
+
 def test_path_keeps_sections_order_and_separate_unlocks(client, assets, data):
     best = rank(client, assets).builds[0]
     source = data["builds"][0]["hero_build"]["details"]
@@ -147,7 +207,15 @@ def test_path_keeps_sections_order_and_separate_unlocks(client, assets, data):
     assert sorted(s.cost for s in best.ability_order if not s.unlock) == (
         [1] * 4 + [2] * 4 + [5] * 4
     )
-    assert {s.name for s in best.ability_order} <= set(data["abilities"].values())
+    assert {s.name for s in best.ability_order} == set(KIT)
+
+
+def test_default_section_names_are_readable(client, assets):
+    by_id = {b.build_id: b for b in rank(client, assets, limit=10).builds}
+    names = [s.name for s in by_id[RESTARTS].item_path]
+    assert names == ["Early Game", "Sustain", "Mid Game", "Sustain", "Optional"]
+    assert by_id[648201].item_path[0].name == "Lane"
+    assert build_ranking._section_name("#1 MY_BUILD") == "#1 MY_BUILD"
 
 
 def test_flags_old_builds_and_keeps_missing_items_visible(client, assets):
@@ -210,18 +278,22 @@ CONTROLLERS = {
 }
 
 
-def fit(assets, enemies, *names):
+def fit(assets, enemies, *names, optional=()):
     """Notes by need for a build holding the named items."""
     for key in enemies:
         assets.heroes.by_id.setdefault(key, Hero(key, f"H{key}", None, None, True))
-    items = [assets.items.by_name(n) for n in names]
-    section = build_ranking.PathSection(
-        "All",
-        False,
-        tuple(build_ranking.PathItem(i.id, i.name, i.shopable) for i in items),
-    )
+
+    def section(flag, names):
+        items = [assets.items.by_name(n) for n in names]
+        return build_ranking.PathSection(
+            "All",
+            flag,
+            tuple(build_ranking.PathItem(i.id, i.name, i.shopable) for i in items),
+        )
+
+    path = (section(True, optional), section(False, names))
     enemies = {key: frozenset(traits) for key, traits in enemies.items()}
-    return {n.need: n for n in build_ranking._fit((section,), enemies, assets)}
+    return {n.need: n for n in build_ranking._fit(path, enemies, assets)}
 
 
 @pytest.mark.parametrize(
@@ -287,6 +359,30 @@ def test_each_need_accepts_every_kind_of_answer(assets, trait, need, yes, no):
     assert "No confirmed answer to Seven (looked for" in gap.text
 
 
+def test_fit_labels_items_the_author_marked_optional(assets):
+    note = fit(
+        assets,
+        CONTROLLERS,
+        "Reactive Barrier",
+        optional=("Unstoppable", "Reactive Barrier", "Indomitable"),
+    )["Crowd control"]
+    assert [a.optional for a in note.answers] == [True, False, True]
+    assert (
+        "Unstoppable (optional), Reactive Barrier (not H87), "
+        "Indomitable (optional, not H11, H77)." in note.text
+    )
+
+
+def test_fit_skips_fury_trance_and_weak_resist_cuts(assets):
+    weak = ("Alchemical Fire", "Stalker", "Spirit Strike")
+    note = fit(assets, {SEVEN: {"Spirit", "Tank"}}, "Fury Trance", *weak)
+    assert not note["Spirit damage"].answers and not note["High health"].answers
+    # Crushing Fists cuts 5% per stack, up to six stacks.
+    strong = ("Crushing Fists", "Spirit Shredder", "Armor Piercer", "Spirit Snatch")
+    note = fit(assets, {SEVEN: {"Tank"}}, *strong)["High health"]
+    assert len(note.answers) == len(strong)
+
+
 def test_every_normal_movement_lock_also_slows(assets):
     tags = {i: {r.tag for r in reasons} for i, reasons in shop_reasons(assets).items()}
     assert [
@@ -330,17 +426,81 @@ def test_unreadable_builds_and_patch_outage_are_reported(client, assets, data):
     assert any("Patch notes are unavailable" in w for w in ranking.warnings)
 
 
-def test_major_patch_uses_change_count_and_flags_mixed_windows(client, assets, data):
+def lookups(data):
+    return [
+        int(r.url.params["build_id"])
+        for r in data["requests"]
+        if r.url.path.endswith("/builds")
+    ]
+
+
+def test_failed_lookups_keep_the_rest_and_stop_after_two_in_a_row(client, assets, data):
+    everyone = ids(rank(client, assets, limit=10))
+    data["down"] = {everyone[1], everyone[3]}
+    client.cache_dir /= "patchy"
+    ranking = rank(client, assets, limit=10)
+    assert ids(ranking) == [b for b in everyone if b not in data["down"]]
+    assert [w for w in ranking.warnings if "could not be read" in w] == [
+        f"Build {everyone[i]} could not be read." for i in (1, 3)
+    ]
+    data["down"] = {everyone[1], everyone[2]}
+    client.cache_dir /= "outage"
+    data["requests"].clear()
+    ranking = rank(client, assets, limit=10)
+    assert ids(ranking) == everyone[:1] and lookups(data) == everyone[:3]
+    assert "cut short" in ranking.warnings[-1]
+    data["down"] = set(everyone)
+    client.cache_dir /= "down"
+    ranking = rank(client, assets)
+    assert not ranking.builds
+    assert ranking.summary.startswith("None of the Kelvin builds could be read")
+
+
+def test_lookups_stop_at_four_per_place(client, assets, data):
+    data["stats"] = [
+        dict(hero_id=KELVIN, hero_build_id=i, wins=1, losses=1, matches=2, players=1)
+        for i in range(1, 40)
+    ]
+    ranking = rank(client, assets)
+    assert len(lookups(data)) == 20 and not ranking.builds
+
+
+def test_a_different_build_in_the_response_is_rejected(client, assets, data):
+    for row in data["builds"][:2]:
+        row["hero_build"]["hero_id"] = SEVEN
+    ranking = rank(client, assets)
+    assert EDIT not in ids(ranking) and 722326 not in ids(ranking)
+    assert f"Build {EDIT} could not be read." in ranking.warnings
+
+
+def test_major_patch_uses_change_count_and_flags_mixed_windows(
+    client, assets, data, monkeypatch
+):
     def post(day, changes, source="steam"):
         content = '<p class="bb_paragraph">- Seven: Cooldown reduced</p>' * changes
         return dict(pub_date=f"2026-12-{day}T18:00:00Z", source=source, content=content)
 
     assert latest_major_patch(client) == KNOWN_MAJOR_PATCH
+    monkeypatch.syspath_prepend(str(Path(__file__).resolve().parents[1] / "scripts"))
+    import audit_item_tags
+
+    assert audit_item_tags.patch_warnings(client) == []
     data["patches"] = [post(18, 40), post(17, 300, "forum"), post(10, 279)]
     client.cache_dir /= "patched"
     ranking = rank(client, assets)
     assert analytics.DAY * (ranking.major_patch // analytics.DAY) == 1796860800
     assert any("before the major patch on 2026-12-10" in w for w in ranking.warnings)
+    assert audit_item_tags.patch_warnings(client) == [
+        f"Newer major patch. Raise KNOWN_MAJOR_PATCH to {ranking.major_patch}."
+    ]
+    # The live feed always holds ten posts, so an empty one is a fault.
+    data["patches"] = []
+    client.cache_dir /= "empty"
+    assert any(
+        "Patch notes are unavailable" in w for w in rank(client, assets).warnings
+    )
+    assert "unavailable" in audit_item_tags.patch_warnings(client)[0]
+    data["patches"] = [post(18, 1)]
     data["big-days"] = ["2026-12-19T01:00:00Z"]
     client.cache_dir /= "curated"
     assert rank(client, assets).major_patch == 1797642000

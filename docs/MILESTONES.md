@@ -221,7 +221,8 @@ Exit criteria: for any state, the engine returns ranked affordable items with re
   - Notes: [Formula, top fives for ten heroes and stability](BUILD_RANKING.md),
     [steps and data quirks](ARCHITECTURE.md#community-build-ranking-m3-4),
     [ADR-016](DECISIONS.md#adr-016-rank-community-builds-by-a-cautious-win-rate).
-    Unlock and point-spend events stay separate. Legacy items stay visible
+    Unlock and point-spend events stay separate and end with the first full
+    order. Legacy items stay visible
     and an item counts once per tag.
 
 ## Milestone 4: Section 1 MVP — Live In-Game Companion Web App

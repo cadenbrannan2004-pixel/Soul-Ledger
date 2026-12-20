@@ -99,7 +99,6 @@ class Build:
     hero_build_id: int
     hero_id: int
     name: str
-    author_account_id: int
     version: int
     last_updated: int
     num_favorites: int | None
@@ -262,7 +261,6 @@ def _build(row: dict[str, Any]) -> Build:
         hero_build_id=hero["hero_build_id"],
         hero_id=hero["hero_id"],
         name=hero["name"],
-        author_account_id=hero["author_account_id"],
         version=hero["version"],
         last_updated=_count(hero["last_updated_timestamp"]),
         num_favorites=row.get("num_favorites"),
@@ -343,6 +341,8 @@ def latest_major_patch(client: DeadlockAPIClient) -> int:
             raise ValueError("Invalid patch dates") from exc
 
     def big_posts(rows: Any) -> list[int]:
+        if not rows:
+            raise ValueError("No patch notes")
         # Forum posts only link to Steam and their dates move with each edit.
         try:
             return [

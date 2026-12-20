@@ -5,7 +5,8 @@ import json
 from collections import Counter, defaultdict
 from pathlib import Path
 
-from soulledger.api import DeadlockAPIClient
+from soulledger.analytics import KNOWN_MAJOR_PATCH, latest_major_patch
+from soulledger.api import DeadlockAPIClient, DeadlockAPIError
 from soulledger.assets import (
     Ability,
     AssetTable,
@@ -298,6 +299,16 @@ def hero_warnings(assets: GameAssets) -> list[str]:
     return warnings
 
 
+def patch_warnings(client: DeadlockAPIClient) -> list[str]:
+    try:
+        latest = latest_major_patch(client)
+    except (DeadlockAPIError, ValueError):
+        return ["Patch notes are unavailable, so KNOWN_MAJOR_PATCH is unchecked."]
+    if latest > KNOWN_MAJOR_PATCH:
+        return [f"Newer major patch. Raise KNOWN_MAJOR_PATCH to {latest}."]
+    return []
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
@@ -310,6 +321,8 @@ def main():
         kits = hero_recording(
             client.get_json("/v1/assets/heroes", use_cache=False), items
         )
+        for warning in patch_warnings(client):
+            print(warning)
     heroes = recorded_heroes(kits)
     old = json.loads(HERO_FIXTURE.read_text()) if HERO_FIXTURE.exists() else []
     for change in changes(old, kits):

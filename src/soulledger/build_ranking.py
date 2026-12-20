@@ -1,7 +1,8 @@
 """Community builds for a hero, ranked on their own record. No opponents needed."""
 
+import re
 from collections import Counter
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 from math import sqrt
 
@@ -50,7 +51,7 @@ NEEDS = (
     (
         "High health",
         {"Tank"},
-        "health-based damage, or a way to lower or ignore resistance",
+        "health-based damage, 8% resist reduction, or a way to ignore resistance",
     ),
     ("Flight", {"Flight"}, "a longer stun in the air or a pull to the ground"),
     ("Stealth", {"Stealth"}, "a reveal"),
@@ -80,13 +81,19 @@ TAG_NEEDS = {
     # Every normal item that locks movement skills also slows.
     Tag.SLOW: ("Mobility",),
 }
-# Echo Shard's 5% resist is no reason to pick a build.
+# Echo Shard's 5% resist is no reason to pick a build. Each key is a tag or a property.
 MIN_STAT = {
     Tag.BULLET_DEFENSE: 15,
     Tag.SPIRIT_RESIST: 15,
     Tag.MELEE_RESIST: 15,
     Tag.DEBUFF_RESIST: 20,
+    "BulletArmorReduction": 8,
+    "BulletResistReduction": 8,
+    "MagicResistReduction": 8,
+    "TechArmorDamageReduction": 8,
 }
+# Fury Trance resists spirit damage but silences the buyer. M3-3 skips it too.
+EXCLUDED = {1409190604}
 
 
 @dataclass(frozen=True)
@@ -116,6 +123,7 @@ class FitAnswer:
     """An item and the enemies it is known to work on."""
 
     item_id: int
+    optional: bool
     enemy_ids: tuple[int, ...]
 
 
@@ -134,7 +142,6 @@ class FitNote:
 class RankedBuild:
     build_id: int
     name: str
-    author_account_id: int
     last_updated: int
     wins: int
     matches: int
@@ -174,6 +181,27 @@ def _items(build: Build) -> set[int]:
     return {i for section in build.item_path for i in section.item_ids}
 
 
+def _without_leftovers(build: Build, assets: GameAssets) -> Build:
+    """Keep the author's ability order and drop the steps recorded after it.
+
+    A third of listed builds start over or add other heroes' abilities. Players
+    follow the first run (docs/BUILD_RANKING.md).
+    """
+    kit = {a.name for a in assets.kits.get(build.hero_id, ())}
+    steps = []
+    taken = Counter()
+    for event in build.ability_order:
+        # Skip the check when a signature is missing from the assets.
+        if len(kit) >= 4 and assets.ability_names.get(event.ability_id) not in kit:
+            continue
+        taken[event.ability_id, event.unlock] += 1
+        # Each ability unlocks once and upgrades three times.
+        if taken[event.ability_id, event.unlock] > (1 if event.unlock else 3):
+            break
+        steps.append(event)
+    return replace(build, ability_order=tuple(steps))
+
+
 def _first_max(build: Build) -> int | None:
     spent = Counter()
     for event in build.ability_order:
@@ -193,6 +221,13 @@ def _day(timestamp: int) -> str:
     return datetime.fromtimestamp(timestamp, UTC).date().isoformat()
 
 
+def _section_name(name: str) -> str:
+    """Turn the game's default "#Citadel_HeroBuilds_EarlyGame" into "Early Game"."""
+    if not name.startswith("#Citadel_"):
+        return name
+    return re.sub(r"(?<=[a-z])(?=[A-Z])", " ", name.rsplit("_", 1)[-1])
+
+
 def _path(build: Build, assets: GameAssets) -> tuple[PathSection, ...]:
     def entry(item_id: int) -> PathItem:
         item = assets.items.by_id.get(item_id)
@@ -201,7 +236,7 @@ def _path(build: Build, assets: GameAssets) -> tuple[PathSection, ...]:
         return PathItem(item_id, item.name, item.shopable)
 
     return tuple(
-        PathSection(s.name, s.optional, tuple(map(entry, s.item_ids)))
+        PathSection(_section_name(s.name), s.optional, tuple(map(entry, s.item_ids)))
         for s in build.item_path
     )
 
@@ -229,10 +264,13 @@ def _answers(
         reasons = {}
         for reason in item_reasons(item_id, (effect,)):
             value = effect.properties.get(reason.evidence)
+            floor = MIN_STAT.get(reason.evidence, MIN_STAT.get(reason.tag, 0))
+            # Crushing Fists cuts 5% per hit and stacks six times.
+            stacks = property_number(effect.properties.get("MaxStacks")) or 1
             if (
                 value is None
                 or reason.evidence.endswith("PerStack")
-                or abs(property_number(value)) >= MIN_STAT.get(reason.tag, 0)
+                or abs(property_number(value)) * stacks >= floor
             ):
                 reasons[reason.tag] = reason.evidence
         for tag, evidence in reasons.items():
@@ -258,21 +296,27 @@ def _fit(
     def names(keys) -> str:
         return ", ".join(assets.heroes.by_id[key].name for key in keys)
 
-    def limits(targets, hit) -> str:
+    def label(answer, targets) -> str:
+        notes = ["optional"] if answer.optional else []
+        hit = answer.enemy_ids
         missed = tuple(key for key in targets if key not in hit)
-        if not missed:
-            return ""
-        if len(missed) < len(hit):
-            return f" (not {names(missed)})"
-        return f" ({names(hit)} only)"
+        if missed and len(missed) < len(hit):
+            notes.append(f"not {names(missed)}")
+        elif missed:
+            notes.append(f"{names(hit)} only")
+        name = items[answer.item_id]
+        return f"{name} ({', '.join(notes)})" if notes else name
 
     # Tier 5 items only exist in Street Brawl.
     items = {
         i.item_id: i.name
         for section in path
         for i in section.items
-        if i.available and assets.items.by_id[i.item_id].tier < 5
+        if i.available
+        and i.item_id not in EXCLUDED
+        and assets.items.by_id[i.item_id].tier < 5
     }
+    required = {i.item_id for s in path if not s.optional for i in s.items}
     works = {item_id: _answers(item_id, enemies, assets) for item_id in items}
     notes = []
     for need, traits, wanted in NEEDS:
@@ -280,7 +324,7 @@ def _fit(
         if not targets:
             continue
         answers = tuple(
-            FitAnswer(item_id, hit)
+            FitAnswer(item_id, item_id not in required, hit)
             for item_id in items
             if (hit := tuple(k for k in targets if k in works[item_id].get(need, ())))
         )
@@ -296,10 +340,7 @@ def _fit(
         if late:
             text = f"{need} from {names(targets)} (after an upgrade for {names(late)}):"
         if answers:
-            text += " " + ", ".join(
-                items[a.item_id] + limits(targets, a.enemy_ids) for a in answers
-            )
-            text += "."
+            text += " " + ", ".join(label(a, targets) for a in answers) + "."
         if unanswered:
             text += (
                 f" No confirmed answer to {names(unanswered)} (looked for {wanted})."
@@ -321,7 +362,8 @@ def _describe(row: HeroBuildStats, average: float, hero: str, value: float) -> s
     return (
         f"Won {100 * row.wins / row.matches:.1f}% of {row.matches:,} games "
         f"across {row.players:,} players, "
-        f"{abs(gap):.1f} points {side} the {100 * average:.1f}% average for {hero}, {luck}."
+        f"{abs(gap):.1f} points {side} the {100 * average:.1f}% average for {hero} "
+        f"among players using a community build, {luck}."
     )
 
 
@@ -377,18 +419,28 @@ def rank_builds(
     stats.sort(key=lambda r: (-score(r, average), r.hero_build_id))
 
     chosen: list[tuple[HeroBuildStats, Build, list[int]]] = []
+    failures = 0
     # A build costs one lookup, so stop well short of a hero's full list.
     for row in stats[: limit * 4]:
         if len(chosen) == limit:
             break
         try:
             found = builds(client, hero_id=hero_id, build_id=row.hero_build_id)
+            failures = 0
         except ValueError:
-            found = []
-        if not found:
+            found, failures = [], 0
+        except DeadlockAPIError:
+            found, failures = [], failures + 1
+        wanted = (hero_id, row.hero_build_id)
+        build = next((b for b in found if (b.hero_id, b.hero_build_id) == wanted), None)
+        if build is None:
             warnings.append(f"Build {row.hero_build_id} could not be read.")
+            if failures == 2:
+                # Each failed lookup has already been retried for several seconds.
+                warnings.append("Build lookups are failing, so the list is cut short.")
+                break
             continue
-        build = found[0]
+        build = _without_leftovers(build, assets)
         twin = next((c for c in chosen if _is_copy(c[1], build)), None)
         if twin:
             twin[2].append(row.hero_build_id)
@@ -403,7 +455,6 @@ def rank_builds(
             RankedBuild(
                 build_id=build.hero_build_id,
                 name=build.name,
-                author_account_id=build.author_account_id,
                 last_updated=build.last_updated,
                 wins=row.wins,
                 matches=row.matches,
@@ -436,6 +487,8 @@ def rank_builds(
         "by a margin luck is unlikely to explain."
         if proven
         else f"No {hero.name} build has clearly beaten the average yet."
+        if ranked
+        else f"None of the {hero.name} builds could be read. Try again later."
     )
     return BuildRanking(
         hero_id,

@@ -31,8 +31,13 @@ them than about the build. Counting people drops it to 68th.
 
 We scored builds on December 1 to 9 and checked them against December 10 to 18.
 Of nine values from 50 to 4,000, 200 players predicted the second period best
-across 22,004 builds. We then repeated the test on November 6 to 14 and
-15 to 23, which played no part in the choice. 200 was best there too.
+across the 17,752 builds with at least 20 games in both periods. We then repeated
+the test on November 6 to 14 and 15 to 23, which played no part in the choice.
+200 was best of the nine there too, across 14,061 builds.
+
+The exact number matters little. Anything from about 100 to 500 performs almost
+the same: in both tests the error stays within 1.4% of the best. A separate
+October check by the reviewer favored 300, with 200 within 0.5% of it.
 
 | Top five per hero, 44 heroes | December | November check | Across the November 26 patch |
 |---|---:|---:|---:|
@@ -75,6 +80,12 @@ With a roster, each build gets a note per need. It names the enemies and the ite
 that answer them, for example: "Crowd control from Wraith, Apollo: Unstoppable,
 Debuff Reducer (Wraith only)." Where nothing is known to work, it says "No confirmed
 answer" and lists what it looked for. That is not proof that the build has no answer.
+
+Items found only in sections the author marked optional are labeled, for example
+"Unstoppable (optional)". This matters: against all 43 other heroes, 217 of the 220
+listed builds hold a crowd control answer, but only 125 have one outside their
+optional sections. Fury Trance never counts, because it silences the buyer.
+
 Counterspell, Ethereal Shift and manual cleanses, for example, are not credited
 against crowd control.
 
@@ -84,7 +95,7 @@ against crowd control.
 | Bullet damage | 15% bullet resist, bullet immunity, disarm, or a cut to fire rate or all damage |
 | Spirit damage | 15% spirit resist, or a cut to heavy spirit hits, spirit power, spirit damage or all damage |
 | Melee damage | 15% melee resist or a cut to all damage |
-| High health | Health-based damage, or lowering or ignoring resistance |
+| High health | Health-based damage, ignoring or stealing resistance, or cutting it by 8% at full stacks |
 | Flight | A longer stun in the air or a pull to the ground |
 | Stealth | A reveal |
 | Mobility | A movement slow |
@@ -125,7 +136,7 @@ Average 55.1%. Kept 5 of 5 between periods. Sensible. Gun carries lead, with one
 
 ### Graves (popular and high win rate)
 
-Average 57.6%. Kept 4 of 5 between periods. Sensible but narrow. Three builds come from one author and are distinct tank or spirit paths. The fifth is a translated, older tank path that maxes another ability first, so it isn't folded.
+Average 57.6%. Kept 4 of 5 between periods. Sensible but narrow. Three are Jamlex builds with distinct tank or spirit paths. The fifth is a translated, older tank path that maxes another ability first, so it isn't folded.
 
 | Build ID | Name | Games | Players | Win rate | Share | Score | Maxed first | Updated |
 |---:|---|---:|---:|---:|---:|---:|---|---|
@@ -219,6 +230,21 @@ Average 47.8%. Kept 2 of 5 between periods. Mixed. Two builds are proven. The ot
 | 622924 | ttv/ShiroRz major patch silver (new) | 42,972 | 14,440 | 48.5% | 6.0% | -0.1 | Lycan Curse | Dec 8 |
 | 789921 | hoot silver | 37,760 | 14,958 | 48.4% | 5.3% | -0.2 | Lycan Curse | Dec 6 |
 
+## Ability orders
+
+71 of the 220 listed builds carry extra steps after a full order. Most start over:
+Lash 515322 listed 32 steps and unlocked every ability twice. Some add other heroes'
+abilities, such as Powder Keg at the end of Nurse Harrow 922005. The ranking skips
+abilities outside the hero's kit and stops at the first second unlock or fourth
+upgrade. Deadman Danny 892135 starts over without unlocking anything again, so
+checking unlocks alone would miss it. Every build then shows 13 to 16 steps. No
+rank, copy or "maxed first" ability changed.
+
+We compared all 71 with the most common opening nine ability picks in six hours of
+games on December 17. The first run's upgrade order matched every time, and its
+unlock order matched 69 times. In Paradox 651526 and Billy 358231, players unlock
+two abilities in a different order than listed.
+
 ## Copies, old builds and missing items
 
 Two builds are copies when they share at least 80% of their items and max the
@@ -246,4 +272,5 @@ and Sinclair. Narrow filters show what thin data does:
 | Any rank, one hour | Haze | Five builds with 78 to 419 players, none proven |
 
 Builds with fewer than 20 games never appear. When nothing is proven the summary
-says that no build has clearly beaten the average yet.
+says that no build has clearly beaten the average yet. If no build can be read,
+it says that instead.

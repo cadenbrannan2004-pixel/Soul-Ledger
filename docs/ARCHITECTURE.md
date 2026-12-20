@@ -157,10 +157,11 @@ and live responses on 2026-12-17. Trimmed recordings are in `tests/fixtures/`.
   switched later. Join on `hero_id` and the in-game `hero_build_id`.
 - **Build catalog.** `builds` takes singular `hero_id` or `build_id` and pages with
   `start` and `limit`. A build ID is unique only within its hero, so pass both. It requests latest versions by weekly favorites. Both weekly and
-  total favorites can be null. Author is an account ID. Catalog timestamps refer to
+  total favorites can be null. The author's account ID is not kept. Catalog timestamps refer to
   build edits or publication, so match filters do not apply. `ability_order` keeps
   each event as an `AbilityEvent`: currency 2 unlocks an ability and currency 1 spends
-  1, 2 or 5 points on it. The item path preserves ordered
+  1, 2 or 5 points on it. Some builds carry leftover steps after a full order, which
+  the [ranking](#community-build-ranking-m3-4) drops. The item path preserves ordered
   `mod_categories`, including optional groups. Their `mods[].ability_id` values are
   item IDs. These are recommendations, not a record of actual purchases.
 - **Major patches.** `latest_major_patch` combines `/v1/patches/big-days` with Steam
@@ -168,7 +169,8 @@ and live responses on 2026-12-17. Trimmed recordings are in `tests/fixtures/`.
   September 29, 2026. It misses October 30 (260 changes) and November 26 (279,
   titled "Minor Update"). No other post in the feed lists more than 36. Forum posts are
   skipped because they only link to Steam and their dates move with edits. The feed
-  holds ten Steam posts, so raise `KNOWN_MAJOR_PATCH` when a big one scrolls off.
+  holds ten Steam posts, so raise `KNOWN_MAJOR_PATCH` before a big one scrolls off.
+  The patch audit says when one is due. An empty feed counts as an outage.
 
 ## Live API and SSE findings (M1-2)
 
@@ -1057,7 +1059,8 @@ healing and damage bonuses remain outside this vocabulary.
 ### Reviewing a patch
 
 Run `.venv/bin/python scripts/audit_item_tags.py` to fetch shop and
-hero evidence without touching the service cache. It reports added, removed
+hero evidence without touching the service cache. It warns when a major patch is
+newer than `KNOWN_MAJOR_PATCH`, using the cached patch feed. It reports added, removed
 and changed IDs, including value and tooltip changes that leave the tags
 unchanged. Missing optional properties or tooltip sections leave less
 evidence to tag. The audit and generated table warn when an override's
@@ -1222,19 +1225,25 @@ in plain words, with real top fives and the stability check.
 3. Look up each build by hero and Build ID until five distinct ones are found, with at
    most 20 lookups. Do not start from the catalog's weekly favorites: most rows are
    null, and Haze's favorites were last updated months ago. The most played Haze build
-   was outside the first 20,000 results.
+   was outside the first 20,000 results. Skip a build that fails to load or comes
+   back with another ID, with a warning. Stop after two failed requests in a row,
+   because each is already retried, and keep the builds found so far.
 4. Fold copies: at least 80% shared items (intersection over union) and the same
    ability maxed first. Copies ranked below the last shown build are not searched for.
-5. Return Build ID, name, author account ID, last update, record, pick share, score,
-   ability steps and item sections in the author's order. The API gives no author name.
-   Items absent from the shop stay in place with `available=False`.
+5. Return Build ID, name, last update, record, pick share, score, ability steps and
+   item sections in the author's order. Ability steps end with the first full run and
+   leave out [other heroes' abilities](BUILD_RANKING.md#ability-orders), also before
+   the copy check. Default section codes such as `#Citadel_HeroBuilds_EarlyGame`
+   become "Early Game". Items absent from the shop stay in place with
+   `available=False`.
 6. Flag builds last updated before the major patch or holding unavailable items.
    Warn when the window includes games from before the patch, when patch notes cannot
    be fetched and when a build cannot be read. The flags never change the order.
 
 Pass `enemies` for optional [fit notes](BUILD_RANKING.md#enemy-fit-notes), one per need.
 Each lists its items with the enemies they work on, and any enemies left `unanswered`.
-An item counts once per need across its modes, tags and sections. Unanswered means no
+An item counts once per need across its modes, tags and sections, and is marked
+`optional` when no required section holds it. Unanswered means no
 confirmed answer. It does not mean the build has none. Unreviewed enemies get a
 warning. Fit is computed after the order is final.
 

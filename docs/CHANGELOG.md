@@ -74,6 +74,9 @@ Do not edit between the markers.
   optional note that never changes the order. It checks crowd control per enemy and
   reports unconfirmed answers rather than gaps. `Build.ability_order` now separates
   unlocks from point spends, and major patches are detected from the Steam notes.
+  Ability orders stop at the first full run, optional items are labeled in fit notes,
+  and a failed lookup no longer loses the ranking. The patch audit flags a newer major
+  patch, and author account IDs are no longer read.
 - M3-3: added a Python [draft buy plan](BUY_PLANS.md) with named enemy
   reasons, timing, component paths and hero-specific purchase evidence.
   The patch audit covers [44 reviewed heroes](HERO_TRAITS.md) and
