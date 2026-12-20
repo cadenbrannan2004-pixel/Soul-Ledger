@@ -1307,7 +1307,8 @@ new calls. Shutdown cancels the purchase client. Uvicorn first lets
 open requests finish, so a plan waiting on purchases can delay shutdown
 by up to the ten-second limit. The limit applies to the body only, so a
 plan also stops waiting after eleven seconds and returns 503 even if the
-download is stuck on trickled headers. Startup loads assets with a
+download is stuck on trickled headers. Shutdown still waits for such a
+download to end, about 71 seconds in one review test. Startup loads assets with a
 30-second limit because the item catalog is about 500 KB compressed. `make web-assets`
 bypasses the disk cache and updates only the demo catalog.
 

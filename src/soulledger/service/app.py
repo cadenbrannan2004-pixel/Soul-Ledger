@@ -231,7 +231,8 @@ def draft_plan(body: MatchupRequest, request: Request) -> BuyPlan:
         # The download limits its body, not trickled headers, so bound this too.
         purchases = history.result(timeout=PURCHASE_TIMEOUT_S + 1)
     except (DeadlockAPIError, OSError, ValueError) as exc:
-        logger.warning("Could not load buy plan data: %s", exc)
+        reason = str(exc) or "purchase history took too long"
+        logger.warning("Could not load buy plan data: %s", reason)
         raise HTTPException(503, "Buy plan data unavailable. Try again later.") from exc
     draft = body.draft(start, body.side or "Team0")
     plan = buy_plan(draft, body.hero_id, priors, assets, purchases)

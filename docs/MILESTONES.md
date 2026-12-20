@@ -231,9 +231,11 @@ Exit criteria: for any state, the engine returns ranked affordable items with re
   - Done when: a test moves a bonus between two upgrade levels with the same
     wording and the review drops, and the patch audit lists the hero.
   - Notes: `Ability.parse` reads only the description and properties today.
-    Shiv's Slice and Dice shows such moves happen between versions (see the
-    [balance patch replay](BUY_PLANS.md#balance-patch-replay)). Recompute the
-    review hashes in `traits.py` once the field is included.
+    Shiv's Slice and Dice shows that bonuses do move between upgrade levels
+    (see the [balance patch replay](BUY_PLANS.md#balance-patch-replay)). That
+    move was caught only because the tooltip order also changed. Adding
+    `upgrades` changes all 44 kit hashes as well as the mechanics hashes in
+    `traits.py`, so recompute both.
 
 ## Milestone 4: Section 1 MVP — Live In-Game Companion Web App
 
@@ -366,6 +368,14 @@ builds, with the delay labeled.
     Distinguish missing data from a draft needing no special purchases.
     Show the reason label and distinguish activated or triggered
     effects, including items with both. Allow an item without a counter tag.
+    Share one set of need labels with M4-11: the plan says "Control", "Gun",
+    "Mobile" and "Tank" where fit notes say "Crowd control", "Bullet damage",
+    "Mobility" and "High health". Explain skipped needs in plain words, such
+    as "Only Nurse Harrow heals, so no healing reduction is needed", and hide
+    `below_threshold` by default: a score against a threshold means nothing
+    to a player. Handle a 200 with `insufficient_evidence` as well as a 503.
+    A purchase built from a component gives no remaining cost.
+    The app's info-level logs do not appear under uvicorn's default logging.
 - [ ] **M4-11** `ui`: Community build panel with Build ID
   - Goal: browse builds without choosing a buy plan or entering opponents.
     Default to merit (win rate and popularity). Show copyable in-game Build ID,
@@ -375,6 +385,8 @@ builds, with the delay labeled.
     Show the M3-4 caveat, the proven mark, sample size and out-of-date
     flags with each build. Mark unavailable items in the path. Keep the fit
     wording: no confirmed answer does not mean the build has none.
+    Use the same need labels as M4-10. Handle a 200 with `unavailable` or
+    `insufficient_evidence` as well as a 503.
 - [ ] **M4-12** `feature`: End-to-end live companion check
   - Goal: one command runs service and web app; a documented manual test in a real game for
     both modes.
