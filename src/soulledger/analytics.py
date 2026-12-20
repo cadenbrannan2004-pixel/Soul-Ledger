@@ -283,3 +283,46 @@ def builds(
         ttl_s=ttl_s,
     )
     return [_build(row) for row in rows]
+
+
+@dataclass(frozen=True)
+class PurchaseHistory:
+    """Matches with a purchase by hero and item. No causal win estimate."""
+
+    window_end: int
+    by_hero: dict[int, dict[int, int]]
+
+
+def purchase_history(client: DeadlockAPIClient, cutoff: int) -> PurchaseHistory:
+    """Share a single hero-bucketed query for the 14 complete days before draft."""
+    midnight = cutoff // DAY * DAY
+    filters = Filters(midnight - 14 * DAY, midnight - 1)
+
+    def parse(rows: Any) -> PurchaseHistory:
+        # An empty response would hide every plan for the day once cached.
+        if not isinstance(rows, list) or not rows:
+            raise ValueError("Expected item stats by hero")
+        counts: dict[int, dict[int, int]] = {}
+        for row in rows:
+            if not isinstance(row, dict) or any(
+                type(row.get(k)) is not int or row[k] <= 0
+                for k in ("bucket", "item_id", "matches")
+            ):
+                raise ValueError("Invalid hero purchase count")
+            group = counts.setdefault(row["bucket"], {})
+            if row["item_id"] in group:
+                raise ValueError("Duplicate hero purchase count")
+            group[row["item_id"]] = row["matches"]
+        return PurchaseHistory(midnight - 1, counts)
+
+    return client.get_json(
+        "/v1/analytics/item-stats",
+        params={
+            **filters.params(),
+            "bucket": "hero",
+            "min_matches": 20,
+            "game_mode": "normal",
+        },
+        ttl_s=None,
+        parse=parse,
+    )

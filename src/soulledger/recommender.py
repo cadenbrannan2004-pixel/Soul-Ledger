@@ -2,12 +2,14 @@
 
 from dataclasses import dataclass
 from enum import StrEnum
-from math import isfinite
 
-from soulledger.assets import GameAssets, ItemEffect
+from soulledger.assets import GameAssets, ItemEffect, property_number
 
 
 class Tag(StrEnum):
+    ANTI_TANK = "Anti-tank"
+    SLOW = "Movement slow"
+    REVEAL = "Reveal"
     ANTI_HEAL = "Anti-heal"
     SILENCE = "Silence or curse"
     DISARM = "Disarm"
@@ -70,10 +72,24 @@ class Override:
 
 # Require the original mechanic as well as the ID so a rework can retire a rule.
 OVERRIDES = {
+    3729138568: Override(
+        "Celestial Blessing",
+        "cleanse that replenishes your allies",
+        (Tag.CLEANSE,),
+        "active",
+        "The owner confirms the global ally cleanse also cleanses the buyer.",
+    ),
+    2108215830: Override(
+        "Heroic Aura",
+        "bullet resist to nearby friendly units",
+        (Tag.BULLET_DEFENSE,),
+        "passive",
+        "Grants bullet resist to nearby friendly units, including the buyer.",
+    ),
     2319629810: Override(
         "Shadow Strike",
         "steal bullet and spirit resistance",
-        (Tag.BULLET_DEFENSE, Tag.SPIRIT_RESIST),
+        (Tag.BULLET_DEFENSE, Tag.SPIRIT_RESIST, Tag.ANTI_TANK),
         "passive",
         "A melee hit from stamina stealth steals both resists. The tooltip says active, but activation is passive.",
     ),
@@ -87,30 +103,25 @@ OVERRIDES = {
 }
 
 
-def _number(value: str | None) -> float:
-    try:
-        number = float(value or 0)
-    except ValueError:
-        return 0
-    return number if isfinite(number) else 0
-
-
 def _enemy_damage(text: str, stats: dict[str, str | None]) -> str | None:
     """Distinguish weakening an opponent from paying a damage cost yourself."""
-    if _number(stats.get("FireRateSlow")) > 0 and (
+    if property_number(stats.get("FireRateSlow")) > 0 and (
         "their fire rate" in text or ("enemies'" in text and "fire rate" in text)
     ):
         return "FireRateSlow"
     # Focus Lens shows the penalty in its enemy-targeted stats but omits it
     # from the prose. Ignore an incidental mention of an enemy in a self cost.
-    if "target an enemy" in text and _number(stats.get("TechPowerReduction")) < 0:
+    if (
+        "target an enemy" in text
+        and property_number(stats.get("TechPowerReduction")) < 0
+    ):
         return "TechPowerReduction"
     if (
         "target's outgoing spirit damage" in text
-        and _number(stats.get("TechDamageReduction")) < 0
+        and property_number(stats.get("TechDamageReduction")) < 0
     ):
         return "TechDamageReduction"
-    if _number(stats.get("OutgoingDamagePenaltyPercent")) < 0 and (
+    if property_number(stats.get("OutgoingDamagePenaltyPercent")) < 0 and (
         "enemy's damage output" in text or "target's outgoing damage" in text
     ):
         return "OutgoingDamagePenaltyPercent"
@@ -128,16 +139,53 @@ def _rules(effect: ItemEffect):
         word in text for word in ("enemy", "enemies", "target", "their", "victim")
     )
     for key, value in stats.items():
-        if key in _GAINS and _number(value) > 0:
+        if key in _GAINS and property_number(value) > 0:
             yield _GAINS[key], key
         elif key in ("HealAmpReceivePenaltyPercent", "HealAmpRegenPenaltyPercent"):
             # A negative value alone also matches the buyer's Cheat Death penalty.
-            if hostile and _number(value) < 0:
+            if hostile and property_number(value) < 0:
                 yield Tag.ANTI_HEAL, key
         elif hostile and key == "StatusEffectEMP":
             yield Tag.SILENCE, key
         elif hostile and key == "StatusEffectDisarmed":
             yield Tag.DISARM, key
+    # Health scaling and resistance bypass work against different defenses.
+    # Preserve the actual mechanism for the ranker.
+    for key in (
+        "DotHealthPercent",
+        "CurrentHealthDamage",
+        "MaxHealthPercentAsDPS",
+        "HealthStealPctHero",
+        "HealthPctDamage",
+    ):
+        if property_number(stats.get(key)) > 0 and (
+            hostile or "ignores spirit resistance" in text
+        ):
+            yield Tag.ANTI_TANK, key
+    if (
+        "ignoring their bullet resistance" in text
+        and property_number(stats.get("ProcChance")) > 0
+    ):
+        yield Tag.ANTI_TANK, "bypasses bullet resistance"
+    if "steals spirit resist" in text:
+        yield Tag.ANTI_TANK, "resistance theft"
+    if "revealed through walls" in text and hostile:
+        yield Tag.REVEAL, "track wounded enemies through walls"
+    if "mystic slow effects" in text or "slowing targets" in text:
+        yield Tag.SLOW, "applies a slow"
+    if hostile or "landing a headshot" in text:
+        for key in (
+            "BulletArmorReduction",
+            "BulletResistReduction",
+            "MagicResistReduction",
+            "TechArmorDamageReduction",
+        ):
+            if property_number(stats.get(key)) < 0:
+                yield Tag.ANTI_TANK, key
+    if hostile or "applies movement slow" in text:
+        for key in ("SlowPercent", "MovementSpeedSlow", "MaxSlowPercent"):
+            if property_number(stats.get(key)) > 0:
+                yield Tag.SLOW, key
     if hostile:
         if evidence := _enemy_damage(text, stats):
             yield Tag.DAMAGE_REDUCTION, evidence
@@ -147,7 +195,7 @@ def _rules(effect: ItemEffect):
             yield Tag.ANTI_AIR, "grounds the target"
     if (
         "steals spirit resist and spirit power" in text
-        and _number(stats.get("TechPowerGain")) > 0
+        and property_number(stats.get("TechPowerGain")) > 0
     ):
         yield Tag.DAMAGE_REDUCTION, "steals spirit power"
     if "become immune to bullets" in text:

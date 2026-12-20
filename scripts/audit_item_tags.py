@@ -1,4 +1,4 @@
-"""Compare current shop evidence with the offline review, or refresh both files."""
+"""Audit shop items and hero kits against the offline review."""
 
 import argparse
 import json
@@ -6,12 +6,25 @@ from collections import Counter, defaultdict
 from pathlib import Path
 
 from soulledger.api import DeadlockAPIClient
-from soulledger.assets import item_effects, tooltip_text
+from soulledger.assets import (
+    Ability,
+    AssetTable,
+    GameAssets,
+    Hero,
+    item_effects,
+    kit_version,
+    signatures,
+    tooltip_text,
+)
+from soulledger.buy_plan import ANSWERS, effect_strength
 from soulledger.recommender import OVERRIDES, Tag, item_reasons
+from soulledger.traits import REVIEWS, evidence, hero_traits
 
 ROOT = Path(__file__).resolve().parents[1]
 FIXTURE = ROOT / "tests/fixtures/shop-items.json"
 REPORT = ROOT / "docs/ITEM_TAGS.md"
+HERO_FIXTURE = ROOT / "tests/fixtures/hero-kits.json"
+HERO_REPORT = ROOT / "docs/HERO_TRAITS.md"
 
 
 def _objects(value):
@@ -23,7 +36,11 @@ def recording(rows: list[dict]) -> list[dict]:
     """Keep tooltip references and numeric values, dropping icons and inline SVG."""
     result = []
     for row in rows:
-        if row.get("type") != "upgrade" or row.get("shopable") is not True:
+        if (
+            row.get("type") != "upgrade"
+            or row.get("shopable") is not True
+            or row.get("disabled") is True
+        ):
             continue
         if type(row.get("id")) is not int or not isinstance(row.get("name"), str):
             raise ValueError("Expected shop item ID and name")
@@ -38,6 +55,8 @@ def recording(rows: list[dict]) -> list[dict]:
                 "item_tier",
                 "cost",
                 "activation",
+                "class_name",
+                "component_items",
             )
             if key in row
         }
@@ -111,6 +130,32 @@ def inactive_overrides(rows: list[dict]) -> dict[int, str]:
     return warnings
 
 
+def answer_warnings(rows: list[dict]) -> list[str]:
+    """Check each plan use, including separate effects on the same item."""
+    by_id = {r["id"]: r for r in rows}
+    warnings = []
+    for need, answers in ANSWERS.items():
+        for answer in answers:
+            row = by_id.get(answer.item_id)
+            if not row or not row.get("shopable") or row.get("disabled"):
+                issue = "missing or unavailable"
+            elif (
+                row.get("item_tier") not in (1, 2, 3, 4)
+                or not isinstance(row.get("cost"), int)
+                or row["cost"] <= 0
+            ):
+                issue = "invalid tier or price"
+            elif not effect_strength(item_effects(row), answer):
+                issue = f"check {answer.mode} {answer.tag} and {answer.stat} floor {answer.minimum:g}"
+            else:
+                continue
+            label = row["name"] if row else "item"
+            warnings.append(
+                f"Inactive {need} answer for {label} ({answer.item_id}) — {issue}."
+            )
+    return warnings
+
+
 def report(rows: list[dict]) -> str:
     counts = Counter()
     manual = 0
@@ -165,6 +210,7 @@ def report(rows: list[dict]) -> str:
         ),
         *(f"- **Warning** — {warning}" for warning in inactive.values()),
         "",
+        *(f"- **Warning** — {warning}" for warning in answer_warnings(rows)),
         "## All shop items",
         "",
         *table,
@@ -176,6 +222,82 @@ def report(rows: list[dict]) -> str:
     return "\n".join(lines)
 
 
+def trait_report(assets: GameAssets) -> str:
+    table = []
+    counts = Counter()
+    for hero in assets.heroes.values():
+        if not hero.selectable:
+            continue
+        kit = assets.kits.get(hero.id, ())
+        if (traits := hero_traits(assets, hero.id)) is None:
+            table.append(f"| {hero.name} | Unreviewed | — | — | — |")
+            continue
+        review = REVIEWS[hero.id]
+        counts.update(traits)
+        mix = "/".join(map(str, review.mix))
+        rules = ", ".join(f"{t} ({a})" for t, a in sorted(evidence(kit).items())) or "—"
+        calls = ", ".join((review.damage, *review.additions))
+        table.append(
+            f"| {hero.name} | {rules} | {calls} | {mix} ({review.games}) | {review.judgment} |"
+        )
+    return "\n".join(
+        [
+            "# Hero-select traits",
+            "",
+            "Rules use [signature ability text and properties](https://api.deadlock-api.com/v1/assets/items).",
+            "Each judgment describes a draft tendency. Mixed heroes do not vote for either damage defense.",
+            "B/A/M shows median percentages from bullet, ability and melee sources, with player games in parentheses.",
+            "Ability sources can deal weapon damage. Shares are separate medians and omit other sources.",
+            "See [sampling and limitations](ARCHITECTURE.md#draft-buy-plan-m3-3).",
+            "",
+            ", ".join(f"{tag} {counts[tag]}" for tag in sorted(counts)) + ".",
+            "",
+            "| Hero | Rule evidence | Judgment | B/A/M | Why |",
+            "|---|---|---|---|---|",
+            *table,
+            "",
+            "Generated by the [patch audit](../scripts/audit_item_tags.py).",
+            "",
+        ]
+    )
+
+
+def hero_recording(heroes: list[dict], items: list[dict]) -> list[dict]:
+    abilities = {
+        r["class_name"]: Ability.parse(r)
+        for r in items
+        if r.get("type") == "ability" and isinstance(r.get("class_name"), str)
+    }
+    rows = []
+    for hero in heroes:
+        if not hero.get("player_selectable") or hero.get("disabled"):
+            continue
+        kit = [vars(abilities[k]) for k in signatures(hero) if k in abilities]
+        rows.append({"id": hero["id"], "name": hero["name"], "kit": kit})
+    if not rows or len({h["id"] for h in rows}) != len(rows):
+        raise ValueError("Expected selectable heroes with distinct IDs")
+    return sorted(rows, key=lambda row: row["id"])
+
+
+def recorded_heroes(rows: list[dict]) -> GameAssets:
+    heroes = AssetTable(Hero(r["id"], r["name"], None, None, True) for r in rows)
+    kits = {r["id"]: tuple(Ability(**a) for a in r["kit"]) for r in rows}
+    return GameAssets(heroes, AssetTable([]), AssetTable([]), kits=kits)
+
+
+def hero_warnings(assets: GameAssets) -> list[str]:
+    warnings = []
+    for hero in assets.heroes.values():
+        if not hero.selectable:
+            continue
+        if hero_traits(assets, hero.id) is None:
+            version = kit_version(assets.kits.get(hero.id, ()))
+            warnings.append(f"Unreviewed kit for {hero.name} ({hero.id}) — {version}")
+    for key in sorted(REVIEWS.keys() - assets.heroes.by_id.keys()):
+        warnings.append(f"Missing or disabled hero {REVIEWS[key].name} ({key})")
+    return warnings
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
@@ -183,11 +305,22 @@ def main():
     )
     args = parser.parse_args()
     with DeadlockAPIClient() as client:
-        rows = recording(client.get_json("/v1/assets/items", use_cache=False))
+        items = client.get_json("/v1/assets/items", use_cache=False)
+        rows = recording(items)
+        kits = hero_recording(
+            client.get_json("/v1/assets/heroes", use_cache=False), items
+        )
+    heroes = recorded_heroes(kits)
+    old = json.loads(HERO_FIXTURE.read_text()) if HERO_FIXTURE.exists() else []
+    for change in changes(old, kits):
+        print("Hero", change)
+    for warning in hero_warnings(heroes):
+        print(warning)
+    print(f"Checked {len(kits)} selectable heroes.")
     previous = json.loads(FIXTURE.read_text()) if FIXTURE.exists() else []
     for change in changes(previous, rows):
         print(change)
-    for warning in inactive_overrides(rows).values():
+    for warning in [*inactive_overrides(rows).values(), *answer_warnings(rows)]:
         print(warning)
     print(f"Checked {len(rows)} shop upgrades.")
     if args.refresh:
@@ -198,6 +331,12 @@ def main():
             + "\n]\n"
         )
         REPORT.write_text(report(rows))
+        HERO_FIXTURE.write_text(
+            "[\n"
+            + ",\n".join(json.dumps(r, ensure_ascii=False) for r in kits)
+            + "\n]\n"
+        )
+        HERO_REPORT.write_text(trait_report(heroes))
 
 
 if __name__ == "__main__":

@@ -67,6 +67,23 @@ Do not edit between the markers.
 
 ### Milestone 3: Counter-Item & Community Build Recommender
 
+- M3-3: added a Python [draft buy plan](BUY_PLANS.md) with named enemy
+  reasons, timing, component paths and hero-specific purchase evidence.
+  The patch audit covers [44 reviewed heroes](HERO_TRAITS.md) and
+  [173 items](ITEM_TAGS.md). Added anti-tank, movement slow and reveal.
+  Expanded control coverage, tuned mobility and control frequency and
+  checked each named target against its counter. The audit now flags
+  broken plan entries and skips unselectable heroes. Shadow Strike's
+  three effects share the passive trigger. Control interactions
+  now follow the [wiki's trigger lists](INTERACTIONS.md): Mirage counts as
+  control, and Silver, Billy and The Doorman gain the items that work on them.
+  Five full-control enemies always earn control advice, and a patch to your own
+  hero adds a warning instead of hiding the plan.
+  Against one flyer, require stronger purchase history for both Knockdown
+  and Phantom Strike. Heroic Aura's reason now covers nearby friendly
+  units, including the buyer.
+  Recorded the owner’s item clarifications and independent build browsing
+  decision. The endpoint and panel remain with M4-13 and M4-10.
 - M3-1: added fifteen buyer-facing counter tags from shop tooltips. The
   [full shop table](ITEM_TAGS.md) lists 85 tagged items and 88 untagged
   items. It preserves each activation mode. The patch audit reports

@@ -58,8 +58,8 @@ def test_complete_recorded_shop_and_review_table(audit, rows, tmp_path):
     "name, expected",
     [
         ("Healbane", {Tag.ANTI_HEAL: "passive"}),
-        ("Decay", {Tag.ANTI_HEAL: "active"}),
-        ("Crippling Headshot", {Tag.ANTI_HEAL: "passive"}),
+        ("Decay", {Tag.ANTI_TANK: "active", Tag.ANTI_HEAL: "active"}),
+        ("Crippling Headshot", {Tag.ANTI_TANK: "passive", Tag.ANTI_HEAL: "passive"}),
         ("Cheat Death", {Tag.BULLET_DEFENSE: "innate", Tag.CLEANSE: "passive"}),
         ("Cursed Relic", {Tag.SILENCE: "active", Tag.DISARM: "active"}),
         (
@@ -71,9 +71,19 @@ def test_complete_recorded_shop_and_review_table(audit, rows, tmp_path):
             },
         ),
         ("Fury Trance", {Tag.SPIRIT_RESIST: "active"}),
-        ("Slowing Hex", {Tag.MOBILITY_LOCK: "active"}),
-        ("Colossus", {Tag.BULLET_DEFENSE: "active", Tag.SPIRIT_RESIST: "active"}),
-        ("Bullet Resist Shredder", {Tag.BULLET_DEFENSE: "innate"}),
+        ("Slowing Hex", {Tag.SLOW: "active", Tag.MOBILITY_LOCK: "active"}),
+        (
+            "Colossus",
+            {
+                Tag.SLOW: "active",
+                Tag.BULLET_DEFENSE: "active",
+                Tag.SPIRIT_RESIST: "active",
+            },
+        ),
+        (
+            "Bullet Resist Shredder",
+            {Tag.ANTI_TANK: "passive", Tag.BULLET_DEFENSE: "innate"},
+        ),
         ("Divine Barrier", {Tag.BARRIER: "active", Tag.CLEANSE: "active"}),
         ("Spirit Shielding", {Tag.BARRIER: "passive", Tag.SPIRIT_RESIST: "passive"}),
         (
@@ -92,17 +102,37 @@ def test_complete_recorded_shop_and_review_table(audit, rows, tmp_path):
                 Tag.ANTI_HEAL: "active",
             },
         ),
-        ("Spirit Shredder", {}),
+        (
+            "Spirit Shredder",
+            {
+                Tag.ANTI_TANK: "passive",
+            },
+        ),
         ("Leech", {}),
         ("Golden Goose Egg", {}),
         ("Seraphim Wings", {}),
-        ("Weakening Headshot", {}),
+        (
+            "Weakening Headshot",
+            {
+                Tag.ANTI_TANK: "passive",
+            },
+        ),
         ("Refresher", {}),  # Positive old stats missing from the tooltip.
         ("Monster Rounds", {}),  # NPC armor only.
         ("Healing Booster", {}),
         ("Healing Nova", {}),
-        ("Celestial Blessing", {}),
-        ("Heroic Aura", {}),
+        (
+            "Celestial Blessing",
+            {
+                Tag.CLEANSE: "active",
+            },
+        ),
+        (
+            "Heroic Aura",
+            {
+                Tag.BULLET_DEFENSE: "passive",
+            },
+        ),
         ("Rapid Rounds", {}),
     ],
 )
@@ -110,6 +140,12 @@ def test_counter_direction_and_activation(rows, name, expected):
     row = next(row for row in rows if row["name"] == name)
     reasons = item_reasons(row["id"], item_effects(row))
     assert {(r.tag, r.mode) for r in reasons} == set(expected.items())
+
+
+def test_heroic_aura_protects_nearby_friendly_units_including_the_buyer(rows):
+    row = next(row for row in rows if row["name"] == "Heroic Aura")
+    (reason,) = item_reasons(row["id"], item_effects(row))
+    assert "nearby friendly units, including the buyer" in reason.evidence
 
 
 def test_overrides_require_both_id_and_mechanic(rows):
@@ -209,7 +245,7 @@ def test_audit_warns_about_missing_and_reworked_overrides(audit, rows):
     assert "Shadow Strike" in warnings[2319629810] and "missing" in warnings[2319629810]
     assert "Vortex Web" in warnings[1152158042] and "cue" in warnings[1152158042]
     output = audit.report(current)
-    assert "overrides supply 0" in output
+    assert "overrides supply 2" in output
     assert "A melee hit from stamina stealth" not in output
     assert "The active applies Slowing Hex" not in output
     assert all(message in output for message in warnings.values())
@@ -298,3 +334,76 @@ def test_enemy_mention_does_not_turn_a_self_cost_into_a_counter(key, value):
         {key: value},
     )
     assert item_reasons(123, (effect,)) == ()
+
+
+@pytest.mark.parametrize(
+    "tag, names",
+    [
+        (
+            Tag.ANTI_TANK,
+            [
+                "Armor Piercer",
+                "Tankbuster",
+                "Bullet Resist Shredder",
+                "Spirit Shredder",
+                "Mystic Vulnerability",
+                "Siphon Bullets",
+                "Toxic Bullets",
+            ],
+        ),
+        (Tag.SLOW, ["Slowing Bullets", "Mystic Slow", "Cold Front"]),
+        (Tag.REVEAL, ["Stalker"]),
+    ],
+)
+def test_draft_counters(rows, tag, names):
+    tagged = {
+        r["name"]
+        for r in rows
+        if tag in {reason.tag for reason in item_reasons(r["id"], item_effects(r))}
+    }
+    assert set(names) <= tagged
+    assert tagged.isdisjoint(
+        {"Shadow Weave", "Cheat Death", "Enduring Speed", "Healing Booster"}
+    )
+
+
+def test_self_penalties_are_not_hostile_slows_or_shred():
+    effect = ItemEffect(
+        "active",
+        "Apply a movement slow to yourself.",
+        {"SlowPercent": "30", "BulletResistReduction": "-10"},
+    )
+    assert item_reasons(1, (effect,)) == ()
+
+
+def test_shadow_strike_has_one_activation_for_all_three_effects(rows):
+    row = next(r for r in rows if r["name"] == "Shadow Strike")
+    reasons = item_reasons(row["id"], item_effects(row))
+    assert {r.tag for r in reasons} == {
+        Tag.ANTI_TANK,
+        Tag.BULLET_DEFENSE,
+        Tag.SPIRIT_RESIST,
+    }
+    assert {r.mode for r in reasons} == {"passive"}
+
+
+def test_patch_audit_checks_each_use_and_disabled_rows(rows, audit):
+    assert not audit.answer_warnings(rows)
+    by_name = {r["name"]: r for r in rows}
+    by_name["Decay"]["properties"]["DotHealthPercent"]["value"] = "0.1"
+    by_name["Slowing Hex"]["tooltip_sections"] = []
+    by_name["Rebuttal"]["disabled"] = True
+    by_name["Reactive Barrier"]["item_tier"] = 5
+    del by_name["Stalker"]
+    current = audit.recording(list(by_name.values()))
+    assert all(r["name"] != "Rebuttal" for r in current)
+    messages = audit.answer_warnings(current)
+    assert len(messages) == 5
+    assert any(
+        "Tank" in m and "Decay" in m and "DotHealthPercent" in m for m in messages
+    )
+    assert any("Mobile" in m and "Slowing Hex" in m for m in messages)
+    assert any("Control" in m and "tier" in m for m in messages)
+    assert any("Melee" in m and "unavailable" in m for m in messages)
+    assert any("Stealth" in m and "missing" in m for m in messages)
+    assert all(message in audit.report(current) for message in messages)

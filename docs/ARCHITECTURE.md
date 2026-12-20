@@ -132,7 +132,7 @@ an exact query indefinitely or `ttl_s=0` to bypass the cache. The following beha
 was checked against the [OpenAPI specification](https://api.deadlock-api.com/openapi.json)
 and live responses on 2026-12-17. Trimmed recordings are in `tests/fixtures/`.
 
-- **Window and rank.** The four stats functions take `Filters`. The default starts at
+- **Window and rank.** The windowed stats functions take `Filters`. The default starts at
   midnight UTC 14 days before today and runs through now. This keeps cache keys stable
   within a day and limits patch drift, but can span a balance update. Pass explicit
   `min_unix_timestamp` and `max_unix_timestamp` in seconds for a fixed patch window.
@@ -1007,6 +1007,9 @@ response. Neither partial items nor their effects survive.
 
 | Counter | Evidence and coverage |
 |---|---|
+| Anti-tank | Health-based damage or theft, resistance bypass, shred or theft. Match bullet and spirit effects to their actual triggers. |
+| Movement slow | Positive movement slow against an enemy. Ordinary slows leave movement abilities usable. |
+| Reveal | Stalker wounds after gunfire within 8 m and tracks through walls for 5 s. It cannot discover an unseen hero before contact. |
 | Anti-heal | Negative incoming healing or regeneration penalty on an enemy, or an explicit block on enemy healing. Ignore self penalties and healing bonuses. |
 | Silence or curse | Enemy silence marker (`StatusEffectEMP`). Includes Cursed Relic. Silence alone does not guarantee a channel interrupt. |
 | Disarm | Enemy disarm marker (`StatusEffectDisarmed`) against weapon attacks. |
@@ -1022,18 +1025,21 @@ response. Neither partial items nor their effects survive.
 | Cleanse | Explicit removal of negative effects. Check the trigger and exclusions before relying on it against a particular disable. |
 | Barrier | Positive combat barrier against burst damage. Allow friendly-target buffs that explicitly permit self-casting. |
 
-The [two ID-based overrides](ITEM_TAGS.md#overrides) cover
-[Shadow Strike](https://deadlock.wiki/Shadow_Strike) and
-[Vortex Web](https://deadlock.wiki/Vortex_Web). Each also requires its
-mechanic in the text. The [Slowing Hex](https://deadlock.wiki/Slowing_Hex)
-effect blocks movement abilities and items. It leaves stamina available.
-[Heroic Aura](https://deadlock.wiki/Heroic_Aura) describes nearby friendly
-units for its passive. [Celestial Blessing](https://deadlock.wiki/Celestial_Blessing)
-describes allies. Both remain untagged pending confirmation that the
-buyer receives the protection. Leech's description mentions resistance to
-healing reduction, but its displayed tooltip lacks that effect, so it stays
-untagged. Fury Trance grants spirit resistance while silencing the buyer
-and disabling stamina usage and regeneration. This tradeoff limits its use.
+The [four ID-based overrides](ITEM_TAGS.md#overrides) also require
+the mechanic in the tooltip. Shadow Strike steals both resistances on
+a melee hit. Vortex Web applies Slowing Hex, which leaves stamina available.
+The owner confirms Celestial Blessing also cleanses the buyer. Heroic Aura's
+passive grants 17% bullet resistance to nearby friendly units, including
+the buyer. The owner and Leech's description agree that
+it mitigates enemy anti-heal. Its tooltip omits this and draft time cannot
+establish a lifesteal build facing anti-heal. Leave it untagged.
+
+Cheat Death's temporary death immunity and Seraphim Wings' airborne
+damage reduction are general survival effects. Buff removal on Cursed
+Relic and Nullification Burst would need reliable evidence of dispellable
+enemy buffs. None supplies a separate draft trait. Keep existing tags.
+Fury Trance silences the buyer and disables stamina use and regeneration.
+Exclude it from draft advice despite the substantial spirit resistance.
 
 [Focus Lens](https://deadlock.wiki/Focus_Lens) displays −30 enemy Spirit
 Power among its targeted stats even though the prose focuses on silence.
@@ -1043,18 +1049,156 @@ healing and damage bonuses remain outside this vocabulary.
 
 ### Reviewing a patch
 
-Run `.venv/bin/python scripts/audit_item_tags.py` to fetch current shop
-evidence without touching the service cache. It reports added, removed
+Run `.venv/bin/python scripts/audit_item_tags.py` to fetch shop and
+hero evidence without touching the service cache. It reports added, removed
 and changed IDs, including value and tooltip changes that leave the tags
 unchanged. Missing optional properties or tooltip sections leave less
 evidence to tag. The audit and generated table warn when an override's
 item disappears or its cue stops matching. Review those effects and
-the overrides in `recommender.py`.
-Run again with `--refresh` to update the trimmed recording and table.
-Inspect both diffs, adjust rule tests, then run `make check`. Only the
-explicit audit contacts the live API. CI compares the generated table
-with the committed recording offline. The service uses its own asset
+the overrides in `recommender.py`. The audit also checks each use in
+`ANSWERS` separately for availability, tier, price, tag, mode and minimum
+effect. A change can invalidate just one use of a dual-purpose item.
+The audit also compares the four signatures per selectable hero and
+prints a version for each unreviewed kit. Inspect the changed evidence
+before updating the single review table in `traits.py`. Recheck the damage
+judgment and patch-specific item uses in `buy_plan.py`. Run again with
+`--refresh` to update both recordings and Markdown tables. Inspect the
+diffs, adjust rule tests, then run `make check`. CI replays the recordings
+offline. The service uses its own asset
 snapshot, so new items can qualify immediately or return no reasons.
+
+## Draft buy plan (M3-3)
+
+Call `analytics.purchase_history(client, state.start_time)` and pass
+its result to `buy_plan.buy_plan(state, hero_id, priors, assets, history)`.
+Only draft states qualify. Use whole-match priors as in ADR-009 and
+ADR-010. The [eleven real examples](BUY_PLANS.md) include the comparison
+with winning purchases. This Python function does not change the public API.
+
+### Hero evidence
+
+Join the four signature class names in
+[heroes](https://api.deadlock-api.com/v1/assets/heroes) to
+[abilities](https://api.deadlock-api.com/v1/assets/items). Version the
+ordered keys, names, cleaned descriptions including upgrades, and property
+values. Even a balance edit can require review. Unknown or changed enemies
+lose their votes and produce named warnings. Other enemies still count.
+[The review table](HERO_TRAITS.md) separates rule evidence from judgment.
+Healing requires a substantial recovery property and supporting wording.
+For example, Scorn heals based on damage and Tag Along heals over time.
+References to low health, a small slash heal or a kill reward are insufficient.
+Use explicit stun, sleep, immobilization, silence, invisibility and flight
+mechanics. Distinguish jetpack self-stuns, interrupts listed on Traveler,
+brief leaps and minimap hiding. Mobility and tankiness require kit review.
+
+Damage is a judgment for every hero. The match table lacks the player
+damage split. The [metadata API](https://api.deadlock-api.com/docs)
+does expose damage **sources**. Sampled 96 unranked normal games longer
+than 20 minutes from December 14–16 UTC, favoring underrepresented heroes.
+For each hero dealer, sum final cumulative damage to hero slots only
+(nonzero) from stat type 0 groups Bullet, Ability, Melee, Misc and
+UnknownAbility. Skip individual ability rows to avoid double counting.
+1,117 of 1,152 player totals matched final player damage within 10 points.
+Use only those totals for per-hero median shares. Group percentages can
+differ from resistance types. Venator deals weapon damage with abilities.
+Use the kit alongside the sample. Mixed heroes abstain from damage votes.
+
+<details>
+<summary>Match IDs for the 96-game damage sample</summary>
+
+Fetch each with `GET /v1/matches/{match_id}/metadata` and read
+`match_info.damage_matrix`. Join dealer slots to `players[].player_slot`
+and group source indices to `source_details`. Compare each player's sum
+with the last `stats[].player_damage`. Take the median of each source's
+share of the summed total per hero, then round to whole percentages.
+
+```text
+153943576 153980701 153991995 154013679 154040632 154047461 154048634 154095262
+154113079 154114551 154127580 154136517 154139892 154147349 154179656 154211712
+154216021 154250901 154252046 154256631 154260426 154264291 154313671 154316357
+154340743 154346866 154353917 154382606 154399103 154404884 154406159 154412716
+154427527 154468655 154474845 154508077 154517392 154527527 154534721 154546362
+154552669 154568320 154577593 154581609 154586048 154591699 154597906 154604784
+154617318 154628293 154715821 154760362 154766044 154779123 154780694 154794520
+154842416 154842955 154853857 154864265 154901586 154909680 154915800 154927528
+154934403 154951347 155005343 155024397 155039398 155042283 155048184 155055382
+155055907 155071982 155073246 155104291 155108951 155158137 155162458 155171339
+155180717 155181364 155189505 155267516 155303355 155372085 155403795 155412119
+155436171 155459211 155472830 155485198 155491225 155508448 155567490 155575308
+```
+
+</details>
+
+### Selection and order
+
+1. Compute a **weighted score** per need from `rank_threats`. Each
+   relevant enemy adds 1, plus 0.6 for “Counters you” and 0.45 for a
+   positive top score above the lowest score. Tied leaders share the
+   bonus. Count a hero once per need. Halve the contribution for control
+   limited to an upgraded silence, grab, hook, swap, brief lift or stun, movement
+   lock, or a stun only after death. Require
+   1 point for flight or stealth, 2 for healing, tanks, gun or melee,
+   2.6 for mobility, 4 for spirit and 5.25 for control. Five enemies with
+   full control votes always qualify for control. The
+   [draft sample](BUY_PLANS.md#how-often-a-draft-calls-for-a-counter)
+   shows how often each threshold is met.
+2. Load normal `/v1/analytics/item-stats?bucket=hero` for the preceding
+   14 complete UTC days in one cached query. Use matches with the item
+   divided by the count for that hero's most purchased available item.
+   Require 20 purchases and 1–8% of that reference depending on the trigger.
+   Against **one reviewed flyer**, each flight item must also reach 7%
+   of the reference and the reference must cover at least 300 matches.
+   Count distinct flyers before threat bonuses. With two or more, keep
+   the usual 1% for Knockdown and 5% for Phantom Strike.
+   See [how we chose 7%](BUY_PLANS.md#one-flying-enemy).
+   This relative frequency describes observed use. It is neither a
+   purchase probability nor a win estimate. Missing buyer evidence
+   yields an explicit unavailable result. A change to the buyer's own kit
+   only adds a warning. An empty response raises an error and is never
+   cached. On fetch failure, callers can pass `None` to keep other outputs
+   available.
+3. Review each supported use by ID, tag, mode and a signed minimum effect
+   in the same tooltip block. Cap the effect-to-minimum ratio at 1.4.
+   For example, Spirit Resilience clears 25% with its 30% innate bonus.
+   Echo Shard's 5% never qualifies. Keep only enemies the effect can
+   answer. Unstoppable requires a **hero count** of at least four such
+   enemies regardless of weighted score. When eligible, it gains a
+   1.45 multiplier. Rank within a need by strength times
+   `0.65 + sqrt(relative frequency)`, divided by `1 + 0.09 × (tier − 1)`.
+   Multiply by the share of the need's weighted score the item can answer.
+4. Sort needs by weighted score divided by threshold, then by item
+   score and ID. Keep one answer each, up to five. When Toxic Bullets
+   or Decay covers both tank and healing, verify both effects, name a
+   target for each and keep the union of enemy IDs. If another item already covers
+   one of the two, use them for the other only when nothing else fits. Exclude unsold,
+   disabled, zero-cost and tier 5 items. Order by full shop price,
+   preserving priority on ties. Show timing, mode, component names and
+   up to two leading targets. Two upgrades may coexist. For example,
+   Yamato held Weapon Shielding, Spirit Shielding and Reactive Barrier
+   in match 155866377. Use Grit once and mark later upgrades for separate
+   purchase at full price. An empty plan distinguishes a quiet draft
+   from missing evidence or poor item fit.
+
+### Ability interactions
+
+The Deadlock Wiki decides which abilities each protection works on.
+[Ability and item interactions](INTERACTIONS.md) records the pages, the check
+date, the conflicts and the rules still unconfirmed. `CONTROL_GAPS` in
+`buy_plan.py` holds the exceptions: Debuff Reducer misses Dynamo, Apollo and
+Bebop, and Reactive Barrier misses Nurse Harrow. Recheck them after kit
+changes. A reason says "after upgrade" when an enemy's only control is a silence
+that needs one. The Doorman gets no such label for Debuff Reducer. The stuns it
+shortens need upgrades, but it also shortens his Call Bell slow from the start.
+
+Only name a reviewed cast in `LOCKABLE` for [Slowing Hex](https://deadlock.wiki/Slowing_Hex).
+Vyper's slide remains usable. Baba can lose her charged jump while her stance
+remains active. Both heroes contribute to ordinary slow advice only. Lash's
+Grapple qualifies for a movement lock and does not count as sustained flight.
+Stalker tracks Haze only after a close-range weapon hit.
+
+[ADR-015](DECISIONS.md#adr-015-keep-draft-counters-separate-from-standalone-build-ranking)
+keeps build browsing independent. Rank builds by win rate and popularity
+by default and show enemy fit separately.
 
 ## Local API (M4-1, M4-2)
 
@@ -1126,8 +1270,7 @@ restored from Git and the service restarted. The first matchup for a UTC day loa
 preceding 14 complete days of counter and synergy stats. Validate both
 tables before caching. A failed fetch, invalid table or table with no
 games returns 503 and the next request can retry. Missing individual pairs
-follow the normal sparse-history rules. M4-13 adds the plan and builds
-after M3-3 and M3-4.
+follow the normal sparse-history rules. M4-13 adds independent access to the plan and builds.
 
 ## Dual-mode live companion
 
@@ -1162,7 +1305,9 @@ the last known state.
 | `explain.py` | Implemented (M2-5) | Grouped TreeSHAP factors for either team. |
 | `threats.py` | Implemented (M2-6) | Six enemies ranked for one hero, with score components, counter tags and reasons. |
 | `spikes.py` | Implemented (M2-7) | Item completions and soul lead crossings for the top threat and tagged counters. |
-| `recommender.py` | Implemented (M3-1) | Item reason tags. Purchase plans, win estimates and build ranking remain open. |
+| `recommender.py` | Implemented (M3-1) | Item reason tags. |
+| `traits.py` | Implemented (M3-3) | Reviewed hero kits and evidence. |
+| `buy_plan.py` | Implemented (M3-3) | Hero-select counter purchases and named reasons. |
 | `service/app.py` | Implemented (M4-1, M4-2) | Local FastAPI service for health, heroes, items and matchups. |
 | `service/matchup.py` | Implemented (M4-2) | Draft validation, calibrated factors and ranked threats for the selected hero. |
 | `service/live.py` | Stub (M4) | Live adapter: polls active matches, reads the SSE stream, keeps the match state current. |

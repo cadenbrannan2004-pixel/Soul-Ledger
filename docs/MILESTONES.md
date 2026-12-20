@@ -190,9 +190,10 @@ Exit criteria: for any state, the engine returns ranked affordable items with re
   - Done when: every shop item has tags or is listed as untagged, with a test.
   - Notes: [Full shop table](ITEM_TAGS.md) and [patch audit](ARCHITECTURE.md#reviewing-a-patch).
     [ADR-014](DECISIONS.md#adr-014-use-buyer-facing-counter-tags-from-item-tooltips)
-    defines which effects qualify. Heroic Aura and Celestial Blessing need
-    confirmation of buyer protection. Leech's description mentions resisting
-    anti-heal, but its tooltip does not. All three stay untagged.
+    defines which effects qualify. The owner confirms Celestial Blessing
+    cleanses the buyer. Heroic Aura grants bullet resistance to nearby
+    friendly units, including the buyer.
+    Leech mitigates anti-heal but has no actionable draft trigger.
 - [ ] **M3-2** `ml`: Next-item `+Win%` recommender
   - Goal: for each affordable candidate item, the modeled win probability change of adding it
     to the current snapshot; returns slot, soul cost, reason tags and `+Win%`.
@@ -200,20 +201,23 @@ Exit criteria: for any state, the engine returns ranked affordable items with re
   - Notes: Expose item WPA `min_bought_at_s`, `max_bought_at_s` and `bucket` parameters
     for game-time `+Win%`. Use `recommender.shop_reasons(assets)` by ID.
     An empty tuple is valid. Exclude tier 5 placeholder prices from affordability.
-- [ ] **M3-3** `ml`: Counter-item plan for 0:00 Instant Matchup Mode
+- [x] **M3-3** `ml`: Counter-item plan for 0:00 Instant Matchup Mode
   - Goal: a short buy order against the enemy roster at draft time, before any live data.
   - Done when: a fixture roster returns a plan with reasons, under a test.
-  - Notes: Match M3-1 tags to enemy traits. Check trigger, magnitude and
-    activation before treating a conditional effect as reliable protection.
-    Keep all modes for a given tag. Exclude tier 5 items from the buy plan
-    even when tagged. Their 9999 price is a placeholder. Fury Trance
-    silences the buyer and disables stamina use and regeneration, so its
-    active spirit resist suits few heroes.
-- [ ] **M3-4** `ml`: Community build ranker against the enemy roster
-  - Goal: score builds from `/v1/builds` and `/v1/analytics/hero-build-stats` for your hero by win rate,
-    popularity and fit against the enemy roster's threat tags; return the in-game Build ID,
-    fit score, rationale, ability order and item path.
-  - Done when: tests on recorded builds check the ranking and that Build IDs pass through.
+  - Notes: [Reviewed hero traits](HERO_TRAITS.md), [eleven real orders and
+    purchase comparison](BUY_PLANS.md), [ranking](ARCHITECTURE.md#draft-buy-plan-m3-3).
+    Against [one flyer](BUY_PLANS.md#one-flying-enemy), require stronger
+    purchase history for each flight item. Exclude tier 5, unavailable
+    items and Fury Trance, which silences the
+    buyer and disables stamina usage and regeneration. Keep draft purchases
+    independent of community builds. Reserve modeled `+Win%` for M3-2.
+- [ ] **M3-4** `ml`: Independent community build ranking
+  - Goal: rank builds from `/v1/builds` and `/v1/analytics/hero-build-stats`
+    on their own merit by default, using win rate and popularity. Return the
+    in-game Build ID, ability order and item path. Show fit against the enemy
+    and its rationale as an extra when a roster is available.
+  - Done when: recorded builds rank without a buy plan or opponents, Build IDs
+    pass through, and optional fit leaves the default order intact.
   - Notes: `Build.ability_order` mixes unlock and point-spend events. Keep
     `(ability_id, currency_type)` pairs to distinguish them.
     Join build item IDs to M3-1 reasons. Allow legacy IDs with no current
@@ -342,14 +346,18 @@ builds, with the delay labeled.
     new spikes. Announce the Copy button's status in a separate `aria-live` span. Optional toolkit:
     `motion` for threat reordering/alerts and `@phosphor-icons/react` for icons.
 - [ ] **M4-10** `ui`: Counter-item and next-item panel
-  - Goal: recommended items with slot, soul cost, reason tag and `+Win%`.
+  - Goal: show the draft buy plan independently of builds. Include timing,
+    components, tier, slot, soul cost, activation and named enemy reasons.
+    Show `+Win%` only with supported live next-item estimates.
   - Done when: a component test renders a recorded recommendation.
-  - Notes: Show the reason label and distinguish activated or triggered
+  - Notes: Distinguish missing data from a draft needing no special purchases.
+    Show the reason label and distinguish activated or triggered
     effects, including items with both. Allow an item without a counter tag.
 - [ ] **M4-11** `ui`: Community build panel with Build ID
-  - Goal: the best-fitting builds with in-game Build ID (copyable), fit score and rationale,
-    ability order and item path.
-  - Done when: a component test renders a recorded ranking.
+  - Goal: browse builds without choosing a buy plan or entering opponents.
+    Default to merit (win rate and popularity). Show copyable in-game Build ID,
+    ability order and item path. Enemy fit and rationale are optional extras.
+  - Done when: a component test renders a standalone ranking and optional fit.
 - [ ] **M4-12** `feature`: End-to-end live companion check
   - Goal: one command runs service and web app; a documented manual test in a real game for
     both modes.
@@ -358,11 +366,13 @@ builds, with the delay labeled.
     down the spectator delay (ADR-004). Check when spike alerts arrive and how
     many fire during a real live game.
 - [ ] **M4-13** `api`: Counter-item plan and ranked builds for Instant Matchup Mode
-  - Goal: extend `POST /api/matchup` with the counter-item plan from M3-3 and
-    ranked community builds from M3-4 alongside M4-2's predictions.
-  - Done when: an endpoint test on a fixture roster checks the plan, reasons
-    and ranked builds with Build IDs in the same response as the prediction.
-  - Notes: depends on M3-3 and M3-4. Supplies M4-10 and M4-11.
+  - Goal: offer M3-3 and M3-4 independently alongside M4-2 predictions.
+    Rank builds by their own merit by default (win rate and popularity).
+    Enemy fit adds context when supplied. A hero alone suffices for builds.
+  - Done when: endpoint tests cover each choice alone and both together,
+    including named reasons, Build IDs and independent failure handling.
+  - Notes: supply M4-10 and M4-11. Reuse daily purchase history and
+    pre-match priors. Distinguish missing evidence from an empty plan.
     Include relevant M3-1 tags and activation modes with recommendations.
     The M3-1 change keeps `/api/items` unchanged.
 - [ ] **M4-14** `ui`: Live match finder
