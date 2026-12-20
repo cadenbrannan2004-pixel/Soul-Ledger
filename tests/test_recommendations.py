@@ -1,10 +1,12 @@
 """Hero-select routes with recorded kits, item counts, matchups and Kelvin builds."""
 
+import asyncio
 import json
 from concurrent.futures import ThreadPoolExecutor
 from functools import partial
 from pathlib import Path
 from threading import Event, Lock
+from time import monotonic, sleep
 from unittest.mock import Mock
 
 import httpx
@@ -54,6 +56,8 @@ def upstream(data, monkeypatch, tmp_path):
             raise rows
         if rows is None:
             raise httpx.ConnectError("private upstream details")
+        if callable(rows):
+            return rows()
         if name == "builds":
             wanted = int(request.url.params["build_id"])
             rows = [r for r in rows if r["hero_build"]["hero_build_id"] == wanted]
@@ -310,6 +314,8 @@ def test_unresponsive_build_worker_has_a_hard_timeout(upstream, monkeypatch):
         assert release.wait(5)
 
     monkeypatch.setattr(service, "rank_builds", stalled)
+    # The worst wait a player sees: the budget plus one call's timeout.
+    assert service.BUILD_RESPONSE_TIMEOUT_S == service.BUILD_LOOKUP_BUDGET_S + 5 == 14
     monkeypatch.setattr(service, "BUILD_RESPONSE_TIMEOUT_S", 0.1)
     with TestClient(service.app) as client:
         try:
@@ -476,4 +482,115 @@ def test_numeric_patch_warnings_reach_both_panels_for_buyer_and_enemy(data, upst
     assert any("Abrams" in note["text"] for note in fitted["builds"][0]["fit"])
     assert [b["build_id"] for b in plain["builds"]] == [
         b["build_id"] for b in fitted["builds"]
+    ]
+
+
+def trickle():
+    """One byte every 20 ms: no single read is slow, but the reply never ends."""
+    for _ in range(500):
+        sleep(0.02)
+        yield b" "
+
+
+def slow_reply():
+    return httpx.Response(200, content=trickle())
+
+
+def test_a_trickling_purchase_reply_ends_and_the_next_plan_starts_fresh(
+    data, upstream, monkeypatch
+):
+    monkeypatch.setattr(service, "PURCHASE_TIMEOUT_S", 0.3)
+    good, data["item-stats"] = data["item-stats"], slow_reply
+    with TestClient(service.app) as client:
+        began = monotonic()
+        assert client.post("/api/buy-plan", json=DRAFT).status_code == 503
+        assert monotonic() - began < 2
+        data["item-stats"] = good
+        assert client.post("/api/buy-plan", json=DRAFT).json()["purchases"]
+
+
+def test_shutdown_drops_a_trickling_purchase_download(data, upstream):
+    data["item-stats"] = slow_reply
+    with TestClient(service.app) as client:
+        download = client.app_state["history"](START)
+        while "item-stats" not in upstream:
+            sleep(0.01)
+        began = monotonic()
+    assert monotonic() - began < 2 and download.exception()
+
+
+def test_builds_nobody_waits_for_stop_calling_upstream(data, upstream, monkeypatch):
+    data["builds"] = slow_reply
+    finished = Event()
+    rank = service.rank_builds
+
+    def tracked(*args, **kwargs):
+        try:
+            return rank(*args, **kwargs)
+        finally:
+            finished.set()
+
+    monkeypatch.setattr(service, "rank_builds", tracked)
+    monkeypatch.setattr(service, "BUILD_RESPONSE_TIMEOUT_S", 0.3)
+    with TestClient(service.app) as client:
+        began = monotonic()
+        assert client.post("/api/builds", json=BUILDS).status_code == 503
+        assert finished.wait(1) and monotonic() - began < 1.5
+        finished.clear()
+
+        # Switching heroes: the browser drops the request before any reply.
+        async def leave():
+            body = [{"type": "http.request", "body": json.dumps(BUILDS).encode()}]
+
+            async def receive():
+                if body:
+                    return body.pop()
+                await asyncio.sleep(0.2)
+                return {"type": "http.disconnect"}
+
+            async def send(message):
+                pass
+
+            scope = {
+                "type": "http",
+                "method": "POST",
+                "path": "/api/builds",
+                "headers": [(b"content-type", b"application/json")],
+                "query_string": b"",
+                "state": dict(client.app_state),
+            }
+            await service.app(scope, receive, send)
+
+        monkeypatch.setattr(service, "BUILD_RESPONSE_TIMEOUT_S", 14)
+        began = monotonic()
+        asyncio.run(leave())
+        assert finished.wait(1) and monotonic() - began < 1.5
+    assert upstream.count("builds") == 2
+    assert "patches" not in upstream and "big-days" not in upstream
+
+
+def test_a_plan_needs_matchup_games(data, upstream):
+    data["hero-counter-stats"] = []
+    with TestClient(service.app) as client:
+        assert client.post("/api/buy-plan", json=DRAFT).status_code == 503
+
+
+def test_an_earlier_saved_ranking_window_says_how_old_it_is(
+    data, upstream, monkeypatch
+):
+    clock = Mock(return_value=START)
+    monkeypatch.setattr(service, "time", clock)
+    monkeypatch.setattr(analytics, "time", Mock(time=clock))
+    monkeypatch.setattr(
+        service, "DeadlockAPIClient", partial(service.DeadlockAPIClient, clock=clock)
+    )
+    with TestClient(service.app) as client:
+        ranking = client.post("/api/builds", json=BUILDS).json()
+        clock.return_value += DAY
+        data["hero-build-stats"] = None
+        older = client.post("/api/builds", json=BUILDS).json()
+    # Only the window is saved: the builds and patch notes are fetched again.
+    assert older["window_start"] == ranking["window_start"]
+    assert older["warnings"] == [
+        "Using saved ranking data. The oldest saved response is 1 day old."
     ]

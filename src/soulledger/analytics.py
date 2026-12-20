@@ -422,11 +422,18 @@ def purchase_history(client: DeadlockAPIClient, cutoff: int) -> PurchaseHistory:
 def saved_purchase_history(
     client: DeadlockAPIClient, midnight: int
 ) -> PurchaseHistory | None:
-    """Find a previous daily window without another network request."""
-    saved = previous_window(
-        midnight, lambda start: _purchase_window(client, start, cache_only=True)
-    )
-    return saved[1] if saved else None
+    """Reuse yesterday's saved window without a network request.
+
+    Older windows, or one reaching back before the last major patch, would
+    quietly mix in purchases from a different game.
+    """
+    yesterday = midnight - DAY
+    if yesterday - 14 * DAY < KNOWN_MAJOR_PATCH:
+        return None
+    try:
+        return _purchase_window(client, yesterday, cache_only=True)
+    except ValueError:
+        return None
 
 
 def _purchase_window(

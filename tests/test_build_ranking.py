@@ -621,3 +621,36 @@ def test_summary_preserves_leading_article_in_hero_name(client, assets):
         assets.heroes.by_id[KELVIN], name="The Doorman"
     )
     assert "beat the average for The Doorman" in rank(client, assets).summary
+
+
+def test_running_out_of_time_cuts_the_list_without_blaming_patch_notes(
+    client, assets, monkeypatch
+):
+    lookup = build_ranking.builds
+    calls = []
+
+    def lookups_then_cancel(*args, **kwargs):
+        calls.append(kwargs["build_id"])
+        if len(calls) == 2:
+            client.cancelled = True  # As when the budget runs out or the player leaves.
+        return lookup(*args, **kwargs)
+
+    monkeypatch.setattr(build_ranking, "builds", lookups_then_cancel)
+    ranking = rank(client, assets)
+    assert len(ranking.builds) == 1 and len(calls) == 2
+    assert ranking.warnings == (
+        "Build lookups took too long, so the list is cut short.",
+    )
+
+
+def test_explicit_dates_never_borrow_an_earlier_saved_window(client, assets, data):
+    start = WINDOW.min_unix_timestamp
+    analytics.hero_build_stats(client, [KELVIN], filters=Filters(start - 86400))
+    data["stats"] = None
+    with pytest.raises(analytics.DeadlockAPIError):
+        rank_builds(client, KELVIN, assets, filters=Filters(start))
+
+
+def test_each_ranking_reports_only_its_own_saved_data(client, assets):
+    client.oldest_fallback_s = 7200.0  # Left over from an earlier ranking.
+    assert not any("saved" in w for w in rank(client, assets).warnings)

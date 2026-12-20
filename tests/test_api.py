@@ -1,4 +1,6 @@
 import json
+import threading
+import time
 from datetime import datetime, timezone
 from email.utils import format_datetime
 
@@ -6,6 +8,7 @@ import httpx
 import pytest
 
 from soulledger.api import (
+    DeadlineExceeded,
     DeadlockAPIClient,
     DeadlockAPIError,
     RateLimitError,
@@ -408,3 +411,39 @@ def test_stream_raises_on_other_errors(tmp_path):
             pass
     assert exc.value.status_code is None
     assert exc.value.url == "https://api.test/v1/live?match_id=1"
+
+
+def trickle():
+    """One byte every 20 ms for 10 s: each read is quick but the whole is not."""
+    for _ in range(500):
+        time.sleep(0.02)
+        yield b" "
+
+
+def test_a_trickling_reply_times_out_in_total_and_the_next_request_is_fresh(
+    tmp_path,
+):
+    replies = [httpx.Response(200, content=trickle()), httpx.Response(200, json=[1])]
+    transport = httpx.MockTransport(lambda request: replies.pop(0))
+    with DeadlockAPIClient(
+        cache_dir=tmp_path, transport=transport, timeout=0.3, max_retries=0
+    ) as client:
+        began = time.monotonic()
+        with pytest.raises(DeadlockAPIError, match="too long"):
+            client.get_json("/v1/slow", ttl_s=0)
+        assert time.monotonic() - began < 1
+        assert client.get_json("/v1/slow", ttl_s=0) == [1]
+
+
+def test_cancelling_drops_the_reply_in_flight_and_refuses_new_requests(tmp_path):
+    transport = httpx.MockTransport(
+        lambda request: httpx.Response(200, content=trickle())
+    )
+    with DeadlockAPIClient(cache_dir=tmp_path, transport=transport) as client:
+        threading.Timer(0.2, setattr, (client, "cancelled", True)).start()
+        began = time.monotonic()
+        with pytest.raises(DeadlineExceeded):
+            client.get_json("/v1/slow", ttl_s=0)
+        assert time.monotonic() - began < 1
+        with pytest.raises(DeadlineExceeded):
+            client.get_json("/v1/fast", ttl_s=0)

@@ -239,3 +239,58 @@ def test_purchase_history_rejects_invalid_counts(tmp_path, bad):
         with pytest.raises(ValueError):
             api.purchase_history(client, 1797485444)
     assert not [p for p in tmp_path.rglob("*") if p.is_file()]
+
+
+@pytest.mark.parametrize(
+    "players,steps,mods",
+    [
+        (10, None, None),  # More players than games.
+        (9, {"delta": 1}, None),  # A step that refunds points.
+        (9, {"ability_id": "1593133799"}, None),
+        (9, None, {"ability_id": -1}),
+        (9, None, {"ability_id": 1.5}),
+    ],
+)
+def test_build_numbers_are_whole_and_consistent(tmp_path, players, steps, mods):
+    stats = dict(hero_id=1, hero_build_id=2, wins=3, losses=6, matches=9)
+    row = json.loads((FIXTURES / "builds.json").read_text())[0]
+    details = row["hero_build"]["details"]
+    details["ability_order"]["currency_changes"][0].update(steps or {})
+    details["mod_categories"][0]["mods"][0].update(mods or {})
+    transport = httpx.MockTransport(
+        lambda request: httpx.Response(
+            200,
+            json=[stats | {"players": players}]
+            if request.url.path.endswith("stats")
+            else [row],
+        )
+    )
+    with DeadlockAPIClient(cache_dir=tmp_path, transport=transport) as client:
+        with pytest.raises(ValueError):
+            api.hero_build_stats(client, [1])
+            api.builds(client, build_id=18824)
+
+
+def test_saved_windows_reach_back_exactly_two_weeks():
+    tried = []
+
+    def missing(start):
+        tried.append(start)
+        raise ValueError("No saved response")
+
+    assert api.previous_window(100 * api.DAY, missing) is None
+    assert tried == [(100 - days) * api.DAY for days in range(1, 15)]
+
+
+def test_saved_purchases_come_only_from_yesterday_after_the_major_patch(
+    recorded, monkeypatch
+):
+    client, requests, _ = recorded
+    midnight = 1797485444 // api.DAY * api.DAY
+    saved = api.purchase_history(client, midnight)
+    assert api.saved_purchase_history(client, midnight + api.DAY) == saved
+    assert api.saved_purchase_history(client, midnight + 2 * api.DAY) is None
+    # Yesterday's window would then start before the patch.
+    monkeypatch.setattr(api, "KNOWN_MAJOR_PATCH", midnight - 14 * api.DAY + 1)
+    assert api.saved_purchase_history(client, midnight + api.DAY) is None
+    assert len(requests) == 1

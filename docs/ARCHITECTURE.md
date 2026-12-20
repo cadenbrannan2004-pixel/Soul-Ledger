@@ -1298,7 +1298,13 @@ Startup fetches missing entries and refreshes heroes, items and build tags
 independently once each cache entry reaches 24 hours. To refresh all three
 after a patch, prefix the run command with `SOULLEDGER_REFRESH_ASSETS=1`.
 The service uses a five-second HTTP timeout (ten for the larger purchase
-query) and no retries. `make web-assets`
+query) and no retries. `DeadlockAPIClient.get_json` streams each body and
+applies the timeout to the whole reply, because httpx times each socket
+read separately and a reply trickling one byte a second would never end.
+Setting `cancelled` drops the reply in flight at its next chunk and refuses
+new calls. Shutdown cancels the purchase client. Uvicorn first lets
+open requests finish, so a plan waiting on purchases can delay shutdown
+by up to the ten-second limit. `make web-assets`
 bypasses the disk cache and updates only the demo catalog.
 
 The service requires at least one hero and one upgrade. If a refresh fails
@@ -1379,9 +1385,12 @@ same attempt. Both windows end before that day's midnight. The plan
 releases `matchup_lock` before waiting for purchases. After a failed query
 or a fallback to an older day, the next request retries the current day.
 
-On a failed purchase or build stats query, look for the most recent valid
-saved window among the previous 14 UTC days. Only read local files for
-these older dates. Keep the original window dates and warn how old the
+On a failed build stats query, look for the most recent valid saved window
+among the previous 14 UTC days. Only read local files for these older
+dates. A failed purchase query may use only yesterday's saved window, and
+not if that window starts before `KNOWN_MAJOR_PATCH`, since an older one
+can span a major patch with nothing but its age to say so. Explicit date
+filters never borrow another window. Keep the original window dates and warn how old the
 data is. A build request may also use its last valid stats, build details
 or patch notes after their hourly refresh fails. This does not change
 prediction or the way the plan loads matchup data.
@@ -1421,8 +1430,11 @@ no confirmed answer in the path.
 Fetch stats first, then build details in rank order, then patch notes.
 After nine seconds the client can still read saved entries but starts no
 more network calls. A partial list gets a warning if time runs out during
-lookups. The service stops waiting at 14 seconds and returns 503 if the
-worker is still blocked. The worker closes its client when it exits.
+lookups, without a patch notes warning for notes it had no time to read.
+The service stops waiting at 14 seconds, or when the player leaves, and
+returns 503 if the worker is still busy. Either way it cancels the client,
+so the worker drops its call in flight and starts no more. The worker
+closes its client when it exits.
 
 Build status is `ready` with at least one result, including partial results.
 If stats loaded but every build lookup failed, keep the average and warnings

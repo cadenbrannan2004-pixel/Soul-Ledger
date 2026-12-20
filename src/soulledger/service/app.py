@@ -35,6 +35,7 @@ from soulledger.train_win_model import WinModel
 logger = logging.getLogger(__name__)
 BUILD_LOOKUP_BUDGET_S = 9
 BUILD_RESPONSE_TIMEOUT_S = 14
+PURCHASE_TIMEOUT_S = 10
 
 
 @dataclass(frozen=True)
@@ -73,7 +74,7 @@ async def lifespan(app: FastAPI):
     # before closing its client, even when a matchup failed first.
     with (
         DeadlockAPIClient(timeout=5, max_retries=0) as client,
-        DeadlockAPIClient(timeout=10, max_retries=0) as purchases,
+        DeadlockAPIClient(timeout=PURCHASE_TIMEOUT_S, max_retries=0) as purchases,
         ThreadPoolExecutor(max_workers=1) as worker,
     ):
         history_lock = Lock()
@@ -114,13 +115,17 @@ async def lifespan(app: FastAPI):
         except (OSError, ValueError) as exc:
             logger.warning("Could not load win model: %s", exc)
             model = None
-        yield {
-            "assets": assets,
-            "client": client,
-            "model": model,
-            "matchup_lock": Lock(),
-            "history": history,
-        }
+        try:
+            yield {
+                "assets": assets,
+                "client": client,
+                "model": model,
+                "matchup_lock": Lock(),
+                "history": history,
+            }
+        finally:
+            # Stop a slow purchase download so shutdown need not wait for it.
+            purchases.cancelled = True
 
 
 app = FastAPI(title="SoulLedger", lifespan=lifespan)
@@ -244,19 +249,34 @@ async def community_builds(body: BuildsRequest, request: Request) -> BuildRankin
     if unknown := picks - assets.heroes.by_id.keys():
         raise HTTPException(400, f"Unknown hero IDs: {sorted(unknown)}.")
 
-    deadline = monotonic() + BUILD_LOOKUP_BUDGET_S
+    client = DeadlockAPIClient(
+        timeout=5, max_retries=0, deadline=monotonic() + BUILD_LOOKUP_BUDGET_S
+    )
 
     def load() -> BuildRanking:
-        with DeadlockAPIClient(timeout=5, max_retries=0, deadline=deadline) as client:
+        with client:
             return rank_builds(client, body.hero_id, assets, enemies=enemies)
 
+    work = asyncio.ensure_future(asyncio.to_thread(load))
+    # Resolves once the player leaves, for example by switching heroes.
+    gone = asyncio.ensure_future(request.receive())
     try:
-        # HTTP timeouts apply per operation. Bound even a slow stream of chunks.
-        return await asyncio.wait_for(
-            asyncio.to_thread(load), timeout=BUILD_RESPONSE_TIMEOUT_S
+        done, _ = await asyncio.wait(
+            {work, gone},
+            timeout=BUILD_RESPONSE_TIMEOUT_S,
+            return_when=asyncio.FIRST_COMPLETED,
         )
+        if work not in done:
+            raise TimeoutError("Player left" if gone in done else "Took too long")
+        return work.result()
     except (DeadlockAPIError, OSError, ValueError) as exc:
         logger.warning("Could not load community builds: %s", exc)
         raise HTTPException(
             503, "Community builds unavailable. Try again later."
         ) from exc
+    finally:
+        # Nobody is waiting any more: the worker drops its call at the next
+        # chunk and starts no other, which frees a shared thread.
+        client.cancelled = True
+        work.cancel()  # Only stops waiting. The thread sees cancelled.
+        gone.cancel()

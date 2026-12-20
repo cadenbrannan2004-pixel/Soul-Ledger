@@ -631,6 +631,18 @@ return any entries found. Bound the whole wait at 14 seconds to leave
 room before the web app's 15-second timeout. If refresh fails, label the
 age of saved ranking or purchase data and allow a retry.
 
+Each request has a total time limit, not only a per-read one, so a reply
+that trickles in ends and the next request starts a fresh attempt. A build
+request that times out or whose player leaves stops its worker from making
+further calls, so switching heroes never fills the thread pool. Shutdown
+stops the purchase download the same way.
+
+A failed purchase query may reuse only yesterday's saved window, and never
+one that starts before `KNOWN_MAJOR_PATCH`. An older window could mix in
+purchases from before a major patch with only an age note to show for it.
+Build stats keep the 14-day look-back because rankings already warn when
+their window spans the major patch.
+
 ### Consequences
 
 The app tracks loading and errors per panel. A failed purchase query leaves

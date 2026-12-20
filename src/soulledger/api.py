@@ -108,6 +108,8 @@ class DeadlockAPIClient:
         self.max_backoff_s = max_backoff_s
         self.min_interval_s = min_interval_s
         self.deadline = deadline
+        # Set from any thread to drop the request in flight and refuse new ones.
+        self.cancelled = False
         self.oldest_fallback_s: float | None = None
         self._timeout = timeout
         self._sleep = sleep
@@ -198,12 +200,39 @@ class DeadlockAPIClient:
             )
         return DeadlockAPIError(msg, status_code=status, url=url)
 
+    def _read(self, path: str, query: list[tuple[str, str]]) -> httpx.Response:
+        """GET a whole response within the timeout, however slowly it arrives.
+
+        httpx limits each socket read, so a trickle of bytes never times out alone.
+        """
+        end = monotonic() + self._timeout
+        request = self._http.build_request("GET", path, params=query)
+        response = self._http.send(request, stream=True)
+        try:
+            body = []
+            for chunk in response.iter_bytes():
+                body.append(chunk)
+                if self.cancelled:
+                    raise DeadlineExceeded("Request cancelled")
+                if monotonic() >= end:
+                    raise httpx.ReadTimeout("Response took too long", request=request)
+        finally:
+            response.close()
+        headers = response.headers.copy()
+        headers.pop("content-encoding", None)  # The body is already decoded.
+        return httpx.Response(
+            response.status_code,
+            headers=headers,
+            content=b"".join(body),
+            request=request,
+        )
+
     def _get(self, path: str, query: list[tuple[str, str]]) -> httpx.Response:
         for attempt in range(self.max_retries + 1):
             last = attempt == self.max_retries
             self._pace()
             try:
-                response = self._http.get(path, params=query)
+                response = self._read(path, query)
             except httpx.TransportError as exc:
                 if last:
                     url = f"{self.base_url}{self._request_id(path, query)}"
@@ -265,7 +294,9 @@ class DeadlockAPIClient:
                     previous = _MISS
 
         try:
-            if self.deadline is not None and monotonic() >= self.deadline:
+            if self.cancelled or (
+                self.deadline is not None and monotonic() >= self.deadline
+            ):
                 raise DeadlineExceeded("Request budget exhausted")
             response, data = self._fetch_json(path, query)
             result = parse(data)

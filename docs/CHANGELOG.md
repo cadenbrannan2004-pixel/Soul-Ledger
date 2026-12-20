@@ -40,6 +40,12 @@ Do not edit between the markers.
 
 ### Milestone 4: Live In-Game Companion Web App
 
+- M4-13: a reply that trickles in now times out as a whole, so plans and
+  builds no longer hang behind a stuck upstream and shutdown no longer waits
+  on it. Builds stop calling upstream once nobody waits for them, so quick
+  hero switching cannot starve the next ranking. Purchase history falls back
+  only to yesterday's window, and never across the last major patch.
+  Running out of time no longer reports a patch notes outage.
 - Plans and build fit notes keep [reviewed traits](ARCHITECTURE.md#hero-evidence)
   after numeric balance edits when the same abilities still support them.
   Both panels receive named warnings for opponents and the selected hero.

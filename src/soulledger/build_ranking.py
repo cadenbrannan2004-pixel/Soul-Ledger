@@ -512,6 +512,9 @@ def rank_builds(
     # Spend the request budget on actual builds before optional patch notes.
     try:
         major_patch = latest_major_patch(client)
+    except DeadlineExceeded:
+        # The cut-short warning already explains this. The notes are fine.
+        major_patch = KNOWN_MAJOR_PATCH
     except (DeadlockAPIError, OSError, ValueError):
         major_patch = KNOWN_MAJOR_PATCH
         warnings.append("Patch notes are unavailable. A newer major patch may exist.")
