@@ -321,7 +321,8 @@ def test_control_credits_only_items_that_work_on_each_hero(assets, name, fails_o
     assert ("not H" in note.text) == bool(works and fails_on)
     assert ("No confirmed answer" in note.text) == bool(fails_on)
     # Paradox's swap needs no upgrade. Drifter's silence does.
-    assert "after an upgrade for H64)" in note.text
+    assert "H64 (after an upgrade)" in note.text
+    assert "H10 (after an upgrade)" not in note.text
 
 
 def test_items_combine_to_cover_a_need_and_count_once(assets):
@@ -385,6 +386,37 @@ def test_paradox_needs_an_upgrade_only_for_debuff_resist(assets):
         "Crowd control from H10, Seven, H11: Debuff Reducer (H10 after an upgrade, "
         "not H11), Unstoppable, Reactive Barrier."
     )
+    notes = fit(assets, {PARADOX: CONTROLLERS[PARADOX] | {"Mixed"}}, "Spellbreaker")
+    assert "H10 after an upgrade" in notes["Crowd control"].text
+    assert notes["Spirit damage"].text == "Spirit damage from H10: Spellbreaker."
+
+
+def test_upgrade_labels_do_not_repeat_the_same_target(assets):
+    enemies = {PARADOX: CONTROLLERS[PARADOX], DYNAMO: CONTROLLERS[DYNAMO]}
+    note = fit(assets, enemies, "Debuff Reducer")["Crowd control"]
+    assert "Debuff Reducer (only H10 after an upgrade)." in note.text
+    note = fit(assets, {DRIFTER: CONTROLLERS[DRIFTER]}, "Unstoppable")["Crowd control"]
+    assert note.text == "Crowd control from H64 (after an upgrade): Unstoppable."
+
+
+@pytest.mark.parametrize(
+    "item,stat,need,trait,below,minimum",
+    [
+        ("Debuff Reducer", "StatusResistancePercent", "Crowd control", "Stun", 19, 20),
+        ("Focus Lens", "MagicResistReduction", "High health", "Tank", -7, -8),
+    ],
+)
+def test_fit_requires_the_full_stat_minimum(
+    assets, item, stat, need, trait, below, minimum
+):
+    key = assets.items.by_name(item).id
+    effect = next(e for e in assets.item_effects[key] if stat in e.properties)
+    for value, expected in ((below, False), (minimum, True)):
+        assets.item_effects[key] = (
+            replace(effect, properties=effect.properties | {stat: str(value)}),
+        )
+        note = fit(assets, {SEVEN: {trait}}, item)[need]
+        assert bool(note.answers) == expected
 
 
 def test_fit_skips_fury_trance_and_weak_resist_cuts(assets):
@@ -470,6 +502,27 @@ def test_failed_lookups_keep_the_rest_and_stop_after_two_in_a_row(client, assets
     assert ranking.summary.startswith("None of the Kelvin builds could be read")
 
 
+def test_summary_distinguishes_unreadable_proven_builds_from_weak_records(
+    client, assets, data
+):
+    # EDIT is the only proven build in the recorded sample.
+    data["down"] = {EDIT}
+    ranking = rank(client, assets)
+    assert len(ranking.builds) == 5 and not any(b.proven for b in ranking.builds)
+    assert f"Build {EDIT} could not be read." in ranking.warnings
+    assert (
+        ranking.summary == "No proven Kelvin build could be read. Showing other builds."
+    )
+
+    # Give the runner-up a proven record while the leader is still unavailable.
+    data["stats"][1]["wins"] += 400
+    data["stats"][1]["losses"] -= 400
+    client.cache_dir /= "runner-up"
+    ranking = rank(client, assets)
+    assert ranking.builds[0].proven and ranking.builds[0].build_id == 722326
+    assert ranking.summary.startswith("1 of 5 builds shown beat the Kelvin average")
+
+
 def test_lookups_stop_at_four_per_place(client, assets, data):
     data["stats"] = [
         dict(hero_id=KELVIN, hero_build_id=i, wins=1, losses=1, matches=2, players=1)
@@ -484,6 +537,16 @@ def test_a_different_build_in_the_response_is_rejected(client, assets, data):
         row["hero_build"]["hero_id"] = SEVEN
     ranking = rank(client, assets)
     assert EDIT not in ids(ranking) and 722326 not in ids(ranking)
+    assert f"Build {EDIT} could not be read." in ranking.warnings
+
+
+def test_right_hero_with_wrong_build_id_is_rejected(client, assets, data, monkeypatch):
+    data["stats"] = data["stats"][:1]
+    wrong = analytics.builds(client, hero_id=KELVIN, build_id=OUTSIDER)
+    assert wrong[0].hero_id == KELVIN and wrong[0].hero_build_id == OUTSIDER
+    monkeypatch.setattr(build_ranking, "builds", lambda *args, **kwargs: wrong)
+    ranking = rank(client, assets)
+    assert not ranking.builds
     assert f"Build {EDIT} could not be read." in ranking.warnings
 
 

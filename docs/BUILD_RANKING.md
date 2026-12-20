@@ -114,7 +114,11 @@ items (tier 5) never count.
 still comes from games after that patch. The judgments come from the item paths,
 ability orders and records. An experienced player has not reviewed them yet.
 
-### Lash (popular, 914,872 games)
+The game counts, averages and shares below use the original December 19
+snapshot and include only builds with at least 20 games. Later queries for
+the same dates can include additional matches.
+
+### Lash (popular, 894,487 games)
 
 Average 52.5%. Kept 4 of 5 between periods. Sensible. The spirit slam build holds almost a quarter of all games and the gun build is a real alternative. Build 1051585 is a gun variant with few players and shows as unproven.
 
@@ -126,13 +130,13 @@ Average 52.5%. Kept 4 of 5 between periods. Sensible. The spirit slam build hold
 | 1051585 | gun lash | 1,659 | 688 | 55.6% | 0.2% | -1.0 | Flog | Dec 7 |
 | 923540 | LASH SKY SLAM \[55% WR\] \[deadlocklabs.gg\] | 59,469 | 17,561 | 52.2% | 6.6% | -1.0 | Ground Strike | Dec 19 |
 
-### Haze (popular, 1,013,230 games)
+### Haze (popular, 977,530 games)
 
 Average 55.1%. Kept 5 of 5 between periods. Sensible. Gun carries lead, with one Fixation-first build. The three older builds still win after the patch and carry the date flag. The long-popular Parzelion build ranks seventh at 55.5%, level with the average once luck is allowed for.
 
 | Build ID | Name | Games | Players | Win rate | Share | Score | Maxed first | Updated |
 |---:|---|---:|---:|---:|---:|---:|---|---|
-| 951864 | 420 JAMSIDE MLG BLAZE IT DOUBLE QUICKSCOPE ANNIHIL | 96,293 | 30,960 | 57.7% | 9.8% | +2.1 | Sleep Dagger | Nov 5, old |
+| 951864 | 420 JAMSIDE MLG BLAZE IT DOUBLE QUICKSCOPE ANNIHIL | 96,293 | 30,960 | 57.7% | 9.9% | +2.1 | Sleep Dagger | Nov 5, old |
 | 407725 | DEMBEK's M1 AIM GUN BUILD | 24,229 | 7,622 | 57.7% | 2.5% | +1.4 | Sleep Dagger | Nov 19, old |
 | 923533 | HAZE RICOCHET CARRY \[58% WR\] \[deadlocklabs.gg\] | 48,630 | 15,276 | 57.0% | 5.0% | +1.1 | Sleep Dagger | Dec 19 |
 | 262104 | SN\|P3R : Dance of Death | 100,743 | 31,715 | 56.7% | 10.3% | +1.1 | Fixation | Dec 3 |
@@ -275,6 +279,8 @@ and Sinclair. Narrow filters show what thin data does:
 | Average rank 111 and up, one day | Baba, Kelvin | No builds, with a message saying so |
 | Any rank, one hour | Haze | Five builds with 78 to 419 players, none proven |
 
-Builds with fewer than 20 games never appear. When nothing is proven the summary
-says that no build has clearly beaten the average yet. If no build can be read,
-it says that instead.
+Builds with fewer than 20 games never appear. The summary counts proven builds
+among those shown. If Grey Talon's only proven build (581110) fails to load,
+the summary says the proven build was unavailable. It says no build has clearly
+beaten the average only when no score is positive. If no build can be read,
+it suggests trying again later.

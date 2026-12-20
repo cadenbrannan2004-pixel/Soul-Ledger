@@ -1228,6 +1228,9 @@ in plain words, with real top fives and the stability check.
    was outside the first 20,000 results. Skip a build that fails to load or comes
    back with another ID, with a warning. Stop after two failed requests in a row,
    because each is already retried, and keep the builds found so far.
+   Count proven builds among those shown. If none of them are proven, check
+   the highest score in the original stats to distinguish missing build details
+   from a lack of positive scores.
 4. Fold copies: at least 80% shared items (intersection over union) and the same
    ability maxed first. Copies ranked below the last shown build are not searched for.
 5. Return Build ID, name, last update, record, pick share, score, ability steps and

@@ -304,21 +304,31 @@ def _fit(
     enemies: dict[int, frozenset[str]],
     assets: GameAssets,
 ) -> tuple[FitNote, ...]:
-    def names(keys) -> str:
-        return ", ".join(assets.heroes.by_id[key].name for key in keys)
+    def names(keys, after_upgrade=()) -> str:
+        return ", ".join(
+            assets.heroes.by_id[key].name
+            + (" (after an upgrade)" if key in after_upgrade else "")
+            for key in keys
+        )
 
     def label(answer, targets) -> str:
         notes = ["optional"] if answer.optional else []
         hit = answer.enemy_ids
-        if need == "Crowd control" and (
-            later := works[answer.item_id].get(AFTER_UPGRADE)
-        ):
-            notes.append(f"{names(later)} after an upgrade")
         missed = tuple(key for key in targets if key not in hit)
-        if missed and len(missed) < len(hit):
-            notes.append(f"not {names(missed)}")
-        elif missed:
-            notes.append(f"{names(hit)} only")
+        later = (
+            works[answer.item_id].get(AFTER_UPGRADE)
+            if need == "Crowd control"
+            else None
+        )
+        if later and missed and len(hit) == 1:
+            notes.append(f"only {names(hit)} after an upgrade")
+        else:
+            if later:
+                notes.append(f"{names(later)} after an upgrade")
+            if missed and (later or len(missed) < len(hit)):
+                notes.append(f"not {names(missed)}")
+            elif missed:
+                notes.append(f"{names(hit)} only")
         name = items[answer.item_id]
         return f"{name} ({', '.join(notes)})" if notes else name
 
@@ -351,9 +361,7 @@ def _fit(
             for k in targets
             if need == "Crowd control" and enemies[k] & CONTROL == {"Upgraded silence"}
         ]
-        text = f"{need} from {names(targets)}:"
-        if late:
-            text = f"{need} from {names(targets)} (after an upgrade for {names(late)}):"
+        text = f"{need} from {names(targets, late)}:"
         if answers:
             text += " " + ", ".join(label(a, targets) for a in answers) + "."
         if unanswered:
@@ -497,14 +505,17 @@ def rank_builds(
             )
         )
     proven = sum(b.proven for b in ranked)
-    summary = (
-        f"{proven} of {len(ranked)} builds beat the {hero.name} average "
-        "by a margin luck is unlikely to explain."
-        if proven
-        else f"No {hero.name} build has clearly beaten the average yet."
-        if ranked
-        else f"None of the {hero.name} builds could be read. Try again later."
-    )
+    if not ranked:
+        summary = f"None of the {hero.name} builds could be read. Try again later."
+    elif proven:
+        summary = (
+            f"{proven} of {len(ranked)} builds shown beat the {hero.name} average "
+            "by a margin luck is unlikely to explain."
+        )
+    elif score(stats[0], average) > 0:
+        summary = f"No proven {hero.name} build could be read. Showing other builds."
+    else:
+        summary = f"No {hero.name} build has clearly beaten the average yet."
     return BuildRanking(
         hero_id,
         average,

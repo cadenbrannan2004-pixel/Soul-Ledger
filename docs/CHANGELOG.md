@@ -75,8 +75,11 @@ Do not edit between the markers.
   reports unconfirmed answers rather than gaps. `Build.ability_order` now separates
   unlocks from point spends, and major patches are detected from the Steam notes.
   Ability orders stop at the first full run, optional items are labeled in fit notes,
-  and a failed lookup no longer loses the ranking. The patch audit flags a newer major
-  patch, and author account IDs are no longer read.
+  and a failed lookup no longer loses the ranking. The summary distinguishes
+  unreadable proven builds from a lack of proven records. Fit notes label
+  upgrade-dependent control without repeating the enemy's name.
+  The patch audit flags a newer major patch, and author account IDs are
+  no longer read.
 - M3-3: added a Python [draft buy plan](BUY_PLANS.md) with named enemy
   reasons, timing, component paths and hero-specific purchase evidence.
   The patch audit covers [44 reviewed heroes](HERO_TRAITS.md) and
