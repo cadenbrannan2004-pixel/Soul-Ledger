@@ -214,3 +214,10 @@ def test_failed_item_refresh_discards_partial_effects(client, responses):
     fallback = load_assets(client, force_refresh=True, stale_if_error=True)
     assert fallback.items.by_id == cached.items.by_id
     assert fallback.item_effects == cached.item_effects
+
+
+def test_disabled_upgrade_stays_out_of_the_shop(client, responses):
+    responses["/v1/assets/items"] = [dict(UPGRADE, disabled=True)]
+    assets = load_assets(client)
+    assert not assets.items.by_id[UPGRADE["id"]].shopable
+    assert UPGRADE["id"] not in assets.item_effects

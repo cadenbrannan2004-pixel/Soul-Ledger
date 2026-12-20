@@ -10,7 +10,7 @@ import pytest
 from soulledger.analytics import PurchaseHistory, purchase_history
 from soulledger.api import DeadlockAPIClient
 from soulledger.assets import Hero, load_assets
-from soulledger.buy_plan import ANSWERS, THRESHOLDS, _strength, buy_plan
+from soulledger.buy_plan import ANSWERS, THRESHOLDS, buy_plan, effect_strength
 from soulledger.features import Priors
 from soulledger.recommender import Tag
 from soulledger.service.matchup import MatchupRequest
@@ -104,7 +104,9 @@ def test_full_review_and_all_counter_floors(catalog, audit):
     assert set(THRESHOLDS) == set(ANSWERS)
     for answers in ANSWERS.values():
         for option in answers:
-            assert _strength(assets, option) > 0, option
+            assert effect_strength(assets.item_effects[option.item_id], option) > 0, (
+                option
+            )
 
 
 def test_heavy_healing_draft_has_actionable_sorted_buys(catalog):
@@ -163,9 +165,11 @@ def test_changed_and_new_kits_are_flagged_others_still_work(catalog, audit):
 def test_top_rank_and_counter_flag_can_promote_a_single_need(catalog):
     assets, history = catalog
     state = draft(10, MIXED)
-    # Mirage is the only mobile enemy. A clear edge and first rank bring
-    # him over the threshold, while the default tied ordering does not.
-    pair = (52, 10)
+    # A single tank can cross two points with both the first-rank and counter bonuses.
+    pair = (84, 10)
+    history = PurchaseHistory(
+        START - 1, {10: {assets.items.by_name("Tankbuster").id: 500}}
+    )
     priors = replace(
         EMPTY,
         counters={pair: 0.55},
@@ -174,8 +178,8 @@ def test_top_rank_and_counter_flag_can_promote_a_single_need(catalog):
         hero_win_rates={10: 0.5},
     )
     plan = buy_plan(state, 10, priors, assets, history)
-    assert [p.enemy_ids for p in plan.purchases] == [(52,)]
-    assert "Mirage" in plan.purchases[0].reason
+    assert [p.enemy_ids for p in plan.purchases] == [(84,)]
+    assert "Rat King" in plan.purchases[0].reason
     assert not buy_plan(
         state, 10, replace(priors, counters={pair: 0.503}), assets, history
     ).purchases
@@ -237,7 +241,8 @@ def test_overlapping_answers_and_upgrade_components_only_used_once(catalog):
         )
     }
     plan = buy_plan(state, 13, EMPTY, assets, PurchaseHistory(START - 1, {13: counts}))
-    assert len(plan.purchases) == 2
+    assert len(plan.purchases) == 3
+    assert sum("full price" in p.when for p in plan.purchases) == 1
     assert sum(c.name == "Grit" for p in plan.purchases for c in p.components) == 1
     assert sum(p.item.name in {"Toxic Bullets", "Decay"} for p in plan.purchases) == 1
 
@@ -253,3 +258,125 @@ def test_metal_skin_requires_the_active_not_the_innate_stat(catalog):
         e for e in assets.item_effects[skin.id] if e.mode == "innate"
     )
     assert not buy_plan(state, 13, EMPTY, assets, history).purchases
+
+
+def history_for(assets, buyer, *names):
+    return PurchaseHistory(
+        START - 1, {buyer: {assets.items.by_name(n).id: 500 for n in names}}
+    )
+
+
+def test_hero_audit_ignores_nonselectable_entries(catalog, audit):
+    assets, _ = catalog
+    assets.heroes.by_id[12345] = Hero(12345, "Internal", None, None, False)
+    assert audit.hero_warnings(assets) == []
+
+
+@pytest.mark.parametrize(
+    "name,expected",
+    [
+        ("Debuff Reducer", {7, 58, 60, 87}),
+        ("Reactive Barrier", {7, 58, 60, 72, 11}),
+        ("Unstoppable", {7, 58, 60, 72, 11, 87}),
+    ],
+)
+def test_control_uses_supported_effects_only(catalog, name, expected):
+    assets, _ = catalog
+    enemies = [7, 58, 60, 72, 11, 87]
+    assert all(
+        tag in hero_traits(assets, key)
+        for key, tag in zip(
+            enemies, ("Lift", "Petrify", "Hex", "Chain", "Stun", "Fear"), strict=True
+        )
+    )
+    plan = buy_plan(
+        draft(10, enemies), 10, EMPTY, assets, history_for(assets, 10, name)
+    )
+    (purchase,) = plan.purchases
+    assert set(purchase.enemy_ids) == expected
+    assert "stun" not in purchase.reason.lower()
+    assert not any(
+        assets.heroes.by_id[i].name in purchase.reason for i in set(enemies) - expected
+    )
+
+
+def test_unstoppable_needs_four_actual_control_heroes_even_with_large_score(catalog):
+    assets, _ = catalog
+    # Three counters including the leader score 5.25. A fourth hero clears the count gate.
+    pairs = {(key, 10): rate for key, rate in [(7, 0.57), (58, 0.56), (60, 0.55)]}
+    priors = replace(
+        EMPTY,
+        counters=pairs,
+        counter_matches=dict.fromkeys(pairs, 10000),
+        other_win_rates=dict.fromkeys(pairs, 0.5),
+        hero_win_rates={10: 0.5},
+    )
+    for last, expected in [(19, "Reactive Barrier"), (72, "Unstoppable")]:
+        plan = buy_plan(
+            draft(10, [7, 58, 60, 8, 12, last]),
+            10,
+            priors,
+            assets,
+            history_for(assets, 10, "Unstoppable", "Reactive Barrier"),
+        )
+        (purchase,) = plan.purchases
+        assert purchase.item.name == expected
+
+
+def test_slows_and_movement_lock_have_different_targets(catalog):
+    assets, _ = catalog
+    state = draft(10, [58, 88, 31, 8, 12, 84])
+    lock = buy_plan(state, 10, EMPTY, assets, history_for(assets, 10, "Slowing Hex"))
+    assert lock.purchases[0].enemy_ids == (31,)
+    assert "Lash" in lock.purchases[0].reason and "Grapple" in lock.purchases[0].reason
+    slow = buy_plan(
+        state, 10, EMPTY, assets, history_for(assets, 10, "Slowing Hex", "Mystic Slow")
+    )
+    assert slow.purchases[0].item.name == "Mystic Slow"
+    assert set(slow.purchases[0].enemy_ids) == {31, 58, 88}
+    assert "Flight" not in hero_traits(assets, 31)
+
+
+@pytest.mark.parametrize(
+    "name,mechanism", [("Toxic Bullets", "max-health"), ("Decay", "current-health")]
+)
+def test_combined_reasons_name_both_target_groups(catalog, name, mechanism):
+    assets, _ = catalog
+    state = draft(13, [8, 12, 19, 84, 10, 14])
+    (buy,) = buy_plan(state, 13, EMPTY, assets, history_for(assets, 13, name)).purchases
+    assert set(buy.enemy_ids) == {8, 12, 19, 84}
+    assert mechanism in buy.reason and "Shiv" in buy.reason
+    assert "healing" in buy.reason and "McGinnis" in buy.reason
+
+
+def test_five_item_limit_compares_each_need_to_its_threshold(catalog):
+    assets, _ = catalog
+    # Six needs qualify. Grey Talon counters Billy and Haze has a well-supported
+    # answer. Both should survive the cap ahead of a marginal tank purchase.
+    state = draft(72, [79, 2, 17, 19, 18, 13])
+    pair = (17, 72)
+    priors = replace(
+        EMPTY,
+        counters={pair: 0.56},
+        counter_matches={pair: 10000},
+        other_win_rates={pair: 0.5},
+        hero_win_rates={72: 0.5},
+    )
+    history = history_for(
+        assets,
+        72,
+        "Knockdown",
+        "Stalker",
+        "Reactive Barrier",
+        "Spirit Resilience",
+        "Healbane",
+    )
+    history.by_hero[72][assets.items.by_name("Tankbuster").id] = 25
+    plan = buy_plan(state, 72, priors, assets, history)
+    assert {p.item.name for p in plan.purchases} == {
+        "Knockdown",
+        "Stalker",
+        "Reactive Barrier",
+        "Spirit Resilience",
+        "Healbane",
+    }

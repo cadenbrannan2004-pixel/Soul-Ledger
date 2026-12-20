@@ -16,6 +16,7 @@ from soulledger.assets import (
     signatures,
     tooltip_text,
 )
+from soulledger.buy_plan import ANSWERS, effect_strength
 from soulledger.recommender import OVERRIDES, Tag, item_reasons
 from soulledger.traits import REVIEWS, evidence, hero_traits
 
@@ -129,6 +130,32 @@ def inactive_overrides(rows: list[dict]) -> dict[int, str]:
     return warnings
 
 
+def answer_warnings(rows: list[dict]) -> list[str]:
+    """Check each plan use, including separate effects on the same item."""
+    by_id = {r["id"]: r for r in rows}
+    warnings = []
+    for need, answers in ANSWERS.items():
+        for answer in answers:
+            row = by_id.get(answer.item_id)
+            if not row or not row.get("shopable") or row.get("disabled"):
+                issue = "missing or unavailable"
+            elif (
+                row.get("item_tier") not in (1, 2, 3, 4)
+                or not isinstance(row.get("cost"), int)
+                or row["cost"] <= 0
+            ):
+                issue = "invalid tier or price"
+            elif not effect_strength(item_effects(row), answer):
+                issue = f"check {answer.mode} {answer.tag} and {answer.stat} floor {answer.minimum:g}"
+            else:
+                continue
+            label = row["name"] if row else "item"
+            warnings.append(
+                f"Inactive {need} answer for {label} ({answer.item_id}) — {issue}."
+            )
+    return warnings
+
+
 def report(rows: list[dict]) -> str:
     counts = Counter()
     manual = 0
@@ -183,6 +210,7 @@ def report(rows: list[dict]) -> str:
         ),
         *(f"- **Warning** — {warning}" for warning in inactive.values()),
         "",
+        *(f"- **Warning** — {warning}" for warning in answer_warnings(rows)),
         "## All shop items",
         "",
         *table,
@@ -260,6 +288,8 @@ def recorded_heroes(rows: list[dict]) -> GameAssets:
 def hero_warnings(assets: GameAssets) -> list[str]:
     warnings = []
     for hero in assets.heroes.values():
+        if not hero.selectable:
+            continue
         if hero_traits(assets, hero.id) is None:
             version = kit_version(assets.kits.get(hero.id, ()))
             warnings.append(f"Unreviewed kit for {hero.name} ({hero.id}) — {version}")
@@ -290,7 +320,7 @@ def main():
     previous = json.loads(FIXTURE.read_text()) if FIXTURE.exists() else []
     for change in changes(previous, rows):
         print(change)
-    for warning in inactive_overrides(rows).values():
+    for warning in [*inactive_overrides(rows).values(), *answer_warnings(rows)]:
         print(warning)
     print(f"Checked {len(rows)} shop upgrades.")
     if args.refresh:

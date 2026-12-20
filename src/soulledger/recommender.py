@@ -89,7 +89,7 @@ OVERRIDES = {
     2319629810: Override(
         "Shadow Strike",
         "steal bullet and spirit resistance",
-        (Tag.BULLET_DEFENSE, Tag.SPIRIT_RESIST),
+        (Tag.BULLET_DEFENSE, Tag.SPIRIT_RESIST, Tag.ANTI_TANK),
         "passive",
         "A melee hit from stamina stealth steals both resists. The tooltip says active, but activation is passive.",
     ),
@@ -167,7 +167,7 @@ def _rules(effect: ItemEffect):
         and property_number(stats.get("ProcChance")) > 0
     ):
         yield Tag.ANTI_TANK, "bypasses bullet resistance"
-    if "steal bullet and spirit resistance" in text or "steals spirit resist" in text:
+    if "steals spirit resist" in text:
         yield Tag.ANTI_TANK, "resistance theft"
     if "revealed through walls" in text and hostile:
         yield Tag.REVEAL, "track wounded enemies through walls"

@@ -543,6 +543,12 @@ Use a short list of reviewed uses with specific triggers. Return fewer
 items when evidence is weak. Preserve the normal build when no need
 stands out. Reserve modeled win changes for M3-2.
 
+Compare each need with its own threshold before applying the five-item
+limit. This gives a single flyer a chance to qualify alongside common
+threats. Require separate evidence that a particular effect works against
+each named target. Use an actual count for Unstoppable's four-enemy
+minimum so threat bonuses alone cannot justify the expense.
+
 Extend ADR-014 with anti-tank, movement slow and reveal. Owner-confirmed
 buyer protection resolves the wording of Heroic Aura and Celestial
 Blessing. Keep their required tooltip cues. Record Leech's mitigation

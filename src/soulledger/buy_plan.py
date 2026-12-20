@@ -4,7 +4,7 @@ from dataclasses import dataclass
 from math import sqrt
 
 from soulledger.analytics import PurchaseHistory
-from soulledger.assets import GameAssets, Item, property_number
+from soulledger.assets import GameAssets, Item, ItemEffect, property_number
 from soulledger.features import Priors
 from soulledger.recommender import Tag, item_reasons
 from soulledger.threats import Threat, rank_threats
@@ -99,7 +99,7 @@ ANSWERS = {
             "active",
             "AbilityDuration",
             4,
-            "Activate ahead of control from {names}, before you get stunned",
+            "Activate before control from {names} lands",
             0.08,
         ),
     ),
@@ -191,7 +191,7 @@ ANSWERS = {
             "passive",
             "DebuffDuration",
             4,
-            "Hit {names} with close gunfire to track the wound through walls",
+            "Track {names} through walls only after a close-range weapon hit",
             0.08,
         ),
     ),
@@ -266,7 +266,7 @@ ANSWERS = {
             "active",
             "AbilityDuration",
             3,
-            "Slow {names} before an escape and lock movement abilities",
+            "Block {names} before an escape",
         ),
         Answer(
             1102081447,
@@ -305,17 +305,75 @@ THRESHOLDS = {
     "Spirit": 4,
     "Melee": 2,
     "Healing": 2,
-    "Control": 3,
+    "Control": 5.25,
     "Tank": 2,
-    "Mobile": 2,
+    "Mobile": 2.6,
     "Flight": 1,
     "Stealth": 1,
 }
-CONTROL = {"Stun", "Root", "Sleep", "Silence"}
+# Only reviewed mobile heroes with an interruptible movement cast qualify.
+# The movement flag alone includes Vyper's passive and misses teleport recasts.
+LOCKABLE = {
+    1: "Flame Dash",
+    7: "Project Mind",
+    16: "Leaping Slash",
+    19: "Slice and Dice",
+    27: "Flying Slash",
+    31: "Grapple",
+    50: "Flying Cloak teleport",
+    52: "Dust Devil",
+    60: "Spectral Assistant swap",
+    63: "Sanguine Retreat",
+    64: "Stalker's Mark teleport",
+    77: "Flawless Advance",
+}
+
+# Partial votes are upgrade-dependent, brief, or restrict movement only.
+SECONDARY_CONTROL = {"Upgraded silence", "Grab", "Hook", "Movement lock"}
+CONTROL = {
+    "Stun",
+    "Root",
+    "Sleep",
+    "Silence",
+    "Lift",
+    "Hex",
+    "Petrify",
+    "Chain",
+    "Tether",
+    "Fear",
+    "Time stop",
+    "Banish",
+    "Disarm",
+} | SECONDARY_CONTROL
+# These are ability interactions, not synonyms for a stun. E.g. Chain Gang
+# triggers Reactive Barrier but its cast time cannot be shortened.
+CONTROL_EXCLUSIONS = {
+    Tag.DEBUFF_RESIST: {"Chain", "Time stop", "Banish", "Hook"},
+    Tag.BARRIER: {"Fear", "Disarm", "Movement lock"},
+    Tag.CC_IMMUNITY: set(),
+}
+# Debuff resistance doesn't shorten Singularity or Feed the Birds. Baba's
+# Brew silence is a separate valid trigger on the same hero.
+CONTROL_EXCEPTIONS = {
+    (Tag.DEBUFF_RESIST, 11): {"Stun"},
+    (Tag.DEBUFF_RESIST, 88): {"Hex"},
+    (Tag.BARRIER, 88): {"Hex"},
+}
 
 
-def _strength(assets: GameAssets, answer: Answer) -> float:
-    effects = assets.item_effects.get(answer.item_id, ())
+def _answers(tag: Tag, hero_id: int, traits: frozenset[str]) -> bool:
+    if tag == Tag.MOBILITY_LOCK:
+        return hero_id in LOCKABLE
+    if tag in CONTROL_EXCLUSIONS:
+        return bool(
+            (CONTROL & traits)
+            - CONTROL_EXCLUSIONS[tag]
+            - CONTROL_EXCEPTIONS.get((tag, hero_id), set())
+        )
+    return True
+
+
+def effect_strength(effects: tuple[ItemEffect, ...], answer: Answer) -> float:
     for effect in effects:
         if effect.mode != answer.mode:
             continue
@@ -335,14 +393,26 @@ def _sold(item: Item | None) -> bool:
     return bool(item and item.shopable and 1 <= item.tier <= 4 and item.cost > 0)
 
 
-def _weight(targets: list[Threat], ranked: list[Threat]) -> float:
+def _votes(
+    ranked: list[Threat], reviewed: dict[int, frozenset[str]]
+) -> dict[str, dict[int, float]]:
+    """One vote per enemy per need, preserving threat rank for the reason."""
+    votes = {need: {} for need in ANSWERS}
     top = ranked[0].score
-    return sum(
-        1
-        + 0.6 * t.counters_you
-        + 0.45 * (t.score == top and top > max(0, ranked[-1].score))
-        for t in targets
-    )
+    for t in ranked:
+        traits = reviewed.get(t.hero_id, frozenset())
+        weight = (
+            1
+            + 0.6 * t.counters_you
+            + 0.45 * (t.score == top and top > max(0, ranked[-1].score))
+        )
+        for need in traits & votes.keys():
+            votes[need][t.hero_id] = weight
+        if control := CONTROL & traits:
+            votes["Control"][t.hero_id] = weight * (
+                0.5 if control <= SECONDARY_CONTROL else 1
+            )
+    return votes
 
 
 def _candidates(
@@ -351,6 +421,8 @@ def _candidates(
     best: int,
     needs: dict[str, list[Threat]],
     weights: dict[str, float],
+    reviewed: dict[int, frozenset[str]],
+    votes: dict[str, dict[int, float]],
 ):
     for need, weight in weights.items():
         for option in ANSWERS[need]:
@@ -361,15 +433,70 @@ def _candidates(
             fit = purchases / best
             if purchases < 20 or fit < option.fit_floor:
                 continue
-            strength = _strength(assets, option)
+            strength = effect_strength(
+                assets.item_effects.get(option.item_id, ()), option
+            )
             if not strength:
                 continue
+            targets = [
+                t
+                for t in needs[need]
+                if _answers(option.tag, t.hero_id, reviewed[t.hero_id])
+            ]
+            if not targets:
+                continue
+            # A specific counter gets credit only for the enemies it can answer.
             if option.tag == Tag.CC_IMMUNITY:
-                if len(needs[need]) < 4:
+                if len(targets) < 4:
                     continue
                 strength *= 1.45
             score = strength * (0.65 + sqrt(fit)) / (1 + 0.09 * (item.tier - 1))
-            yield weight, score, need, option, item
+            support = sum(votes[need][t.hero_id] for t in targets)
+            score *= support / weight
+            yield weight / THRESHOLDS[need], score, need, option, item, targets
+
+
+def _explain(
+    need: str,
+    option: Answer,
+    targets: list[Threat],
+    needs: dict[str, list[Threat]],
+    reviewed: dict[int, frozenset[str]],
+    assets: GameAssets,
+    ranked: list[Threat],
+):
+    def name(t: Threat) -> str:
+        return assets.heroes.by_id[t.hero_id].name
+
+    # Toxic Bullets and Decay share a trigger for two different effects.
+    # Recheck both against the current catalog before claiming both.
+    if need in ("Healing", "Tank") and {"Healing", "Tank"} <= needs.keys():
+        other = "Healing" if need == "Tank" else "Tank"
+        partner = next((o for o in ANSWERS[other] if o.item_id == option.item_id), None)
+        if partner and effect_strength(
+            assets.item_effects.get(option.item_id, ()), partner
+        ):
+            tank = needs["Tank"][0]
+            healer = next(
+                (t for t in needs["Healing"] if t != tank), needs["Healing"][0]
+            )
+            if healer == tank:
+                tank = next((t for t in needs["Tank"] if t != healer), tank)
+            trigger = "Stack bullet hits" if option.mode == "passive" else "Cast Decay"
+            hp = "max" if option.mode == "passive" else "current"
+            reason = f"{trigger} for {hp}-health damage on {name(tank)} and reduced healing on {name(healer)}"
+            union = [t for t in ranked if t in targets or t in needs[other]]
+            return union, {"Healing", "Tank"}, reason
+
+    def label(t: Threat) -> str:
+        if option.tag == Tag.MOBILITY_LOCK:
+            return f"{name(t)}’s {LOCKABLE[t.hero_id]}"
+        if need == "Control" and "Upgraded silence" in reviewed[t.hero_id]:
+            return f"{name(t)} (after upgrade)"
+        return name(t)
+
+    names = " or ".join(label(t) for t in targets[:2])
+    return targets, {need}, option.action.format(names=names)
 
 
 def buy_plan(
@@ -387,7 +514,6 @@ def buy_plan(
     if history and history.window_end >= state.start_time:
         raise ValueError("Purchase history must end before the draft")
     ranked = rank_threats(state, hero_id, priors)
-    needs = {key: [] for key in ANSWERS}
     missing = []
     warnings = []
 
@@ -395,15 +521,14 @@ def buy_plan(
         hero = assets.heroes.by_id.get(key)
         return hero.name if hero else f"Hero {key}"
 
+    reviewed = {}
     for threat in ranked:
         traits = hero_traits(assets, threat.hero_id)
         if traits is None:
             missing.append(threat.hero_id)
             warnings.append(f"No reviewed traits for {name(threat.hero_id)}.")
             continue
-        for need, targets in needs.items():
-            if need in traits or (need == "Control" and CONTROL & traits):
-                targets.append(threat)
+        reviewed[threat.hero_id] = traits
     counts = history.by_hero.get(hero_id, {}) if history else {}
     best = max(
         (n for key, n in counts.items() if _sold(assets.items.by_id.get(key))),
@@ -420,39 +545,40 @@ def buy_plan(
             tuple(warnings),
             f"Cannot verify item fit for {name(hero_id)}.",
         )
+    votes = _votes(ranked, reviewed)
     weights = {
         k: w
-        for k, group in needs.items()
-        if (w := _weight(group, ranked)) >= THRESHOLDS[k]
+        for k, group in votes.items()
+        if (w := sum(group.values())) >= THRESHOLDS[k]
     }
-    candidates = _candidates(assets, counts, best, needs, weights)
+    needs = {k: [t for t in ranked if t.hero_id in votes[k]] for k in weights}
+    candidates = _candidates(assets, counts, best, needs, weights, reviewed, votes)
     chosen = []
     covered = set()
     used_components = set()
-    for _, _, need, option, item in sorted(
+    for _, _, need, option, item, targets in sorted(
         candidates, key=lambda c: (-c[0], -c[1], c[4].id)
     ):
-        # A bleed or Decay can answer both high health and healing. Avoid
-        # adding a second anti-heal item when the first choice already covers it.
-        addresses = (
-            {"Tank", "Healing"} if item.id in (3696726732, 3144988365) else {need}
+        if need in covered:
+            continue
+        targets, addresses, reason = _explain(
+            need, option, targets, needs, reviewed, assets, ranked
         )
         if addresses & covered:
             continue
-        targets = needs[need]
-        names = " or ".join(name(t.hero_id) for t in targets[:2])
         components = tuple(
             assets.items.by_id[k]
             for k in assets.components.get(item.id, ())
             if _sold(assets.items.by_id.get(k))
             and assets.items.by_id[k].cost < item.cost
         )
-        # Don't plan to spend the same component twice (e.g. two Grit upgrades).
-        if any(c.id in used_components for c in components):
-            continue
-        used_components.update(c.id for c in components)
         when = {1: "Lane", 2: "Early fights", 3: "Midgame", 4: "Late fights"}[item.tier]
-        if components:
+        # Two upgrades may coexist, but a single Grit can't pay for both.
+        if any(c.id in used_components for c in components):
+            components = ()
+            when += ", buy separately at full price"
+        elif components:
+            used_components.update(c.id for c in components)
             when += ", build from " + " and ".join(c.name for c in components)
         chosen.append(
             Purchase(
@@ -460,7 +586,7 @@ def buy_plan(
                 option.tag,
                 option.mode,
                 when,
-                option.action.format(names=names) + ".",
+                reason + ".",
                 tuple(t.hero_id for t in targets),
                 components,
             )

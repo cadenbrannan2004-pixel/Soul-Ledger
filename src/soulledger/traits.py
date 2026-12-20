@@ -438,6 +438,26 @@ def evidence(kit: tuple[Ability, ...]) -> dict[str, str]:
             )
         ):
             result["Stun"] = ability.name
+        # Require an outgoing disable, not a similarly named animation,
+        # a friendly tether, or the brief lift on a movement skill.
+        for trait, stat, cue in (
+            ("Lift", "LiftDuration", "lift an enemy hero"),
+            ("Hex", "HexDuration", "hex"),
+            ("Petrify", "PetrifyDuration", "petrify"),
+            ("Chain", "AbilityDuration", "chained enemies"),
+            ("Tether", "ChainDuration", "tethers enemies"),
+            ("Fear", "DebuffDuration", "flee in fear"),
+            ("Time stop", "DebuffDuration", "stuck in slow motion"),
+            ("Banish", "AbilityDuration", "baroness hotel"),
+            ("Disarm", "AbilityDuration", "disarms enemies"),
+            ("Movement lock", "DebuffDuration", "preventing movement abilities"),
+            ("Hook", "RestrictionDuration", "reeling them in"),
+            ("Grab", "StunDuration", "grab an enemy"),
+        ):
+            if property_number(stats.get(stat)) > 0 and cue in text:
+                result[trait] = ability.name
+        if "silence enemies within" in text or "silences enemies for" in text:
+            result["Upgraded silence"] = ability.name
         if property_number(stats.get("SleepDuration")) > 0 and "sleep" in text:
             result["Sleep"] = ability.name
         if (

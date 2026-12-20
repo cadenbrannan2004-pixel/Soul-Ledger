@@ -1,6 +1,6 @@
 # Shop item counter tags
 
-Of 173 shop upgrades, 102 have a counter tag and 71 are untagged. Rules supply 156 item–tag pairs and overrides supply 5.
+Of 173 shop upgrades, 102 have a counter tag and 71 are untagged. Rules supply 155 item–tag pairs and overrides supply 6.
 
 Innate bonuses come with the item. Passive effects may need a trigger.
 Active effects require using the item. Each item counts once per tag,
@@ -172,7 +172,7 @@ reduction can affect fire rate, Spirit Power or outgoing damage.
 | Rusted Barrel | 1 | Anti-tank (active), Enemy damage reduction (active) |
 | Scourge | 4 | Anti-tank (active), Debuff resist (active), Spirit resist (active) |
 | Seraphim Wings | 5 | Untagged |
-| Shadow Strike | 5 | Anti-tank (active), Bullet defense (passive)*, Spirit resist (passive)* |
+| Shadow Strike | 5 | Anti-tank (passive)*, Bullet defense (passive)*, Spirit resist (passive)* |
 | Shadow Weave | 3 | Untagged |
 | Sharpshooter | 3 | Untagged |
 | Shrink Ray | 5 | Untagged |

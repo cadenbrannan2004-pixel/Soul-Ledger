@@ -145,7 +145,7 @@ hand. CI fails if it is stale.
 | `src/soulledger/api.py` | 273 | implemented |
 | `src/soulledger/assets.py` | 264 | implemented |
 | `src/soulledger/baseline.py` | 220 | implemented |
-| `src/soulledger/buy_plan.py` | 456 | implemented |
+| `src/soulledger/buy_plan.py` | 574 | implemented |
 | `src/soulledger/config.py` | 16 | implemented |
 | `src/soulledger/dataset.py` | 212 | implemented |
 | `src/soulledger/explain.py` | 200 | implemented |
@@ -160,7 +160,7 @@ hand. CI fails if it is stale.
 | `src/soulledger/threats.py` | 147 | implemented |
 | `src/soulledger/timeline.py` | 179 | implemented |
 | `src/soulledger/train_win_model.py` | 264 | implemented |
-| `src/soulledger/traits.py` | 498 | implemented |
+| `src/soulledger/traits.py` | 518 | implemented |
 
 21 modules: 18 implemented, 3 stub. Lines are non-empty lines.
 
@@ -170,15 +170,15 @@ hand. CI fails if it is stale.
 | --- | ---: |
 | `tests/test_analytics.py` | 10 |
 | `tests/test_api.py` | 29 |
-| `tests/test_assets.py` | 10 |
+| `tests/test_assets.py` | 11 |
 | `tests/test_baseline.py` | 7 |
-| `tests/test_buy_plan.py` | 9 |
+| `tests/test_buy_plan.py` | 15 |
 | `tests/test_config.py` | 4 |
 | `tests/test_dataset.py` | 10 |
 | `tests/test_explain.py` | 12 |
 | `tests/test_features.py` | 10 |
 | `tests/test_ingest.py` | 10 |
-| `tests/test_item_tags.py` | 15 |
+| `tests/test_item_tags.py` | 17 |
 | `tests/test_probe_live_api.py` | 13 |
 | `tests/test_service.py` | 28 |
 | `tests/test_snapshot_assets.py` | 1 |
@@ -188,7 +188,7 @@ hand. CI fails if it is stale.
 | `tests/test_timeline.py` | 14 |
 | `tests/test_train_win_model.py` | 8 |
 
-243 tests in 19 files.
+252 tests in 19 files.
 
 ### Milestone progress (`docs/MILESTONES.md`)
 

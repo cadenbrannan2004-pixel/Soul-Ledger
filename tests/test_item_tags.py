@@ -368,3 +368,36 @@ def test_self_penalties_are_not_hostile_slows_or_shred():
         {"SlowPercent": "30", "BulletResistReduction": "-10"},
     )
     assert item_reasons(1, (effect,)) == ()
+
+
+def test_shadow_strike_has_one_activation_for_all_three_effects(rows):
+    row = next(r for r in rows if r["name"] == "Shadow Strike")
+    reasons = item_reasons(row["id"], item_effects(row))
+    assert {r.tag for r in reasons} == {
+        Tag.ANTI_TANK,
+        Tag.BULLET_DEFENSE,
+        Tag.SPIRIT_RESIST,
+    }
+    assert {r.mode for r in reasons} == {"passive"}
+
+
+def test_patch_audit_checks_each_use_and_disabled_rows(rows, audit):
+    assert not audit.answer_warnings(rows)
+    by_name = {r["name"]: r for r in rows}
+    by_name["Decay"]["properties"]["DotHealthPercent"]["value"] = "0.1"
+    by_name["Slowing Hex"]["tooltip_sections"] = []
+    by_name["Rebuttal"]["disabled"] = True
+    by_name["Reactive Barrier"]["item_tier"] = 5
+    del by_name["Stalker"]
+    current = audit.recording(list(by_name.values()))
+    assert all(r["name"] != "Rebuttal" for r in current)
+    messages = audit.answer_warnings(current)
+    assert len(messages) == 5
+    assert any(
+        "Tank" in m and "Decay" in m and "DotHealthPercent" in m for m in messages
+    )
+    assert any("Mobile" in m and "Slowing Hex" in m for m in messages)
+    assert any("Control" in m and "tier" in m for m in messages)
+    assert any("Melee" in m and "unavailable" in m for m in messages)
+    assert any("Stealth" in m and "missing" in m for m in messages)
+    assert all(message in audit.report(current) for message in messages)

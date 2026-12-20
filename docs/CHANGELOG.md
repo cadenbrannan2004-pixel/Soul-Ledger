@@ -71,6 +71,10 @@ Do not edit between the markers.
   reasons, timing, component paths and hero-specific purchase evidence.
   The patch audit covers [44 reviewed heroes](HERO_TRAITS.md) and
   [173 items](ITEM_TAGS.md). Added anti-tank, movement slow and reveal.
+  Expanded control coverage, tuned mobility and control frequency and
+  checked each named target against its counter. The audit now flags
+  broken plan entries and skips unselectable heroes. Shadow Strike's
+  three effects share the passive trigger.
   Recorded the owner’s item clarifications and independent build browsing
   decision. The endpoint and panel remain with M4-13 and M4-10.
 - M3-1: added fifteen buyer-facing counter tags from shop tooltips. The

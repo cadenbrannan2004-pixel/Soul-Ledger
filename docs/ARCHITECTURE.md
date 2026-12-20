@@ -1056,7 +1056,9 @@ and changed IDs, including value and tooltip changes that leave the tags
 unchanged. Missing optional properties or tooltip sections leave less
 evidence to tag. The audit and generated table warn when an override's
 item disappears or its cue stops matching. Review those effects and
-the overrides in `recommender.py`.
+the overrides in `recommender.py`. The audit also checks each use in
+`ANSWERS` separately for availability, tier, price, tag, mode and minimum
+effect. A change can invalidate just one use of a dual-purpose item.
 The audit also compares the four signatures per selectable hero and
 prints a version for each unreviewed kit. Inspect the changed evidence
 before updating the single review table in `traits.py`. Recheck the damage
@@ -1130,12 +1132,15 @@ share of the summed total per hero, then round to whole percentages.
 
 ### Selection and order
 
-1. Call `rank_threats`. Each relevant enemy contributes one vote, plus
-   0.6 for “Counters you” and 0.45 for a positive top score above the
-   lowest score. Tied leaders share the bonus. Count each enemy once
-   for control even with several disables. Require one vote for flight
-   or stealth, two for healing, tanks, mobility, gun or melee, three for
-   control and four for the more common spirit tendency.
+1. Compute a **weighted score** per need from `rank_threats`. Each
+   relevant enemy adds 1, plus 0.6 for “Counters you” and 0.45 for a
+   positive top score above the lowest score. Tied leaders share the
+   bonus. Count a hero once per need. Halve the contribution for control
+   limited to an upgraded silence, grab, hook or movement lock. Require
+   1 point for flight or stealth, 2 for healing, tanks, gun or melee,
+   2.6 for mobility, 4 for spirit and 5.25 for control. The
+   [draft sample](BUY_PLANS.md#how-often-a-draft-calls-for-a-counter)
+   shows how often each threshold is met.
 2. Load normal `/v1/analytics/item-stats?bucket=hero` for the preceding
    14 complete UTC days in one cached query. Use matches with the item
    divided by the count for that hero's most purchased available item.
@@ -1147,17 +1152,40 @@ share of the summed total per hero, then round to whole percentages.
 3. Review each supported use by ID, tag, mode and a signed minimum effect
    in the same tooltip block. Cap the effect-to-minimum ratio at 1.4.
    For example, Spirit Resilience clears 25% with its 30% innate bonus.
-   Echo Shard's 5% never qualifies. Unstoppable needs at least four
-   control heroes and gains a 1.45 multiplier there. Within a need, rank
-   by strength times `0.65 + sqrt(relative frequency)`, divided by
-   `1 + 0.09 × (tier − 1)`. These are heuristics.
-4. Take the most heavily supported needs first. Keep one answer each,
-   up to five. Avoid overlapping anti-heal and tank purchases and competing
-   component paths. Exclude unsold, disabled, zero-cost and tier 5 items.
-   Order by full shop price, preserving priority on ties. Show component
-   names from `component_items`, timing, mode and up to two leading
-   targets in the reason. Keep all matching enemy IDs. An empty plan
-   distinguishes a quiet draft from missing evidence or poor item fit.
+   Echo Shard's 5% never qualifies. Keep only enemies the effect can
+   answer. Unstoppable requires a **hero count** of at least four such
+   enemies regardless of weighted score. When eligible, it gains a
+   1.45 multiplier. Rank within a need by strength times
+   `0.65 + sqrt(relative frequency)`, divided by `1 + 0.09 × (tier − 1)`.
+   Multiply by the share of the need's weighted score the item can answer.
+4. Sort needs by weighted score divided by threshold, then by item
+   score and ID. Keep one answer each, up to five. When Toxic Bullets
+   or Decay covers both tank and healing, verify both effects, name a
+   target for each and keep the union of enemy IDs. Exclude unsold,
+   disabled, zero-cost and tier 5 items. Order by full shop price,
+   preserving priority on ties. Show timing, mode, component names and
+   up to two leading targets. Two upgrades may coexist. For example,
+   Yamato held Weapon Shielding, Spirit Shielding and Reactive Barrier
+   in match 155866377. Use Grit once and mark later upgrades for separate
+   purchase at full price. An empty plan distinguishes a quiet draft
+   from missing evidence or poor item fit.
+
+### Ability interactions
+
+Check the API evidence against the affected abilities listed for
+[Debuff Reducer](https://deadlock.wiki/Debuff_Reducer),
+[Reactive Barrier](https://deadlock.wiki/Reactive_Barrier) and
+[Unstoppable](https://deadlock.wiki/Unstoppable). All three answer Wraith's
+lift, Sinclair's hex and Vyper's petrification. Billy's Chain Gang triggers
+the barrier and can be blocked with immunity. Debuff resistance does not
+shorten its tether. Keep exceptions in `buy_plan.py` and recheck them
+after kit changes. An upgrade-dependent silence is labeled in the reason.
+
+Only name a reviewed cast in `LOCKABLE` for [Slowing Hex](https://deadlock.wiki/Slowing_Hex).
+Vyper's slide remains usable. Baba can lose her charged jump while her stance
+remains active. Both heroes contribute to ordinary slow advice only. Lash's
+Grapple qualifies for a movement lock and does not count as sustained flight.
+Stalker tracks Haze only after a close-range weapon hit.
 
 [ADR-015](DECISIONS.md#adr-015-keep-draft-counters-separate-from-standalone-build-ranking)
 keeps build browsing independent. Rank builds by win rate and popularity
