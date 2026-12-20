@@ -1191,7 +1191,7 @@ share of the summed total per hero, then round to whole percentages.
 The Deadlock Wiki decides which abilities each protection works on.
 [Ability and item interactions](INTERACTIONS.md) records the pages, the check
 date, the conflicts and the rules still unconfirmed. `CONTROL_GAPS` in
-`buy_plan.py` holds the exceptions: Debuff Reducer misses Dynamo, Apollo and
+`traits.py` holds the exceptions: Debuff Reducer misses Dynamo, Apollo and
 Bebop, and Reactive Barrier misses Nurse Harrow. Recheck them after kit
 changes. A reason says "after upgrade" when an enemy's only control is a silence
 that needs one. The Doorman gets no such label for Debuff Reducer. The stuns it
@@ -1232,11 +1232,18 @@ in plain words, with real top fives and the stability check.
    Warn when the window includes games from before the patch, when patch notes cannot
    be fetched and when a build cannot be read. The flags never change the order.
 
-Pass `enemies` for optional fit notes. Each pairs one reviewed trait with one M3-1 tag
-and names the enemies and items, or says the build has nothing for them. An item counts
-once per tag across its modes and sections. Bullet, spirit and melee resistance below
-15% is ignored. Crowd control covers stun, sleep, root and silence. Unreviewed enemies
-get a warning. Fit is computed after the order is final.
+Pass `enemies` for optional [fit notes](BUILD_RANKING.md#enemy-fit-notes), one per need.
+Each lists its items with the enemies they work on, and any enemies left `unanswered`.
+An item counts once per need across its modes, tags and sections. Unanswered means no
+confirmed answer. It does not mean the build has none. Unreviewed enemies get a
+warning. Fit is computed after the order is final.
+
+`traits.py` holds the control facts shared with the buy plan. `CONTROL_GAPS` lists the
+heroes whose control a protection misses, from the wiki's
+[trigger lists](INTERACTIONS.md#control). Barriers count only if control triggers them.
+Indomitable differs from Reactive Barrier: it reacts to Nurse Harrow's fear, but not to
+Singularity or Itani Lo Sahn. Every movement lock sold in normal games also slows, so
+mobility needs no second rule. A test checks this against the recorded shop.
 
 A cold ranking takes about three seconds and a cached one a fraction of that.
 
@@ -1346,7 +1353,7 @@ the last known state.
 | `threats.py` | Implemented (M2-6) | Six enemies ranked for one hero, with score components, counter tags and reasons. |
 | `spikes.py` | Implemented (M2-7) | Item completions and soul lead crossings for the top threat and tagged counters. |
 | `recommender.py` | Implemented (M3-1) | Item reason tags. |
-| `traits.py` | Implemented (M3-3) | Reviewed hero kits and evidence. |
+| `traits.py` | Implemented (M3-3) | Reviewed hero kits, evidence and which protections work on each control effect. |
 | `buy_plan.py` | Implemented (M3-3) | Hero-select counter purchases and named reasons. |
 | `build_ranking.py` | Implemented (M3-4) | Community builds ranked by their own record, with optional enemy fit. |
 | `service/app.py` | Implemented (M4-1, M4-2) | Local FastAPI service for health, heroes, items and matchups. |

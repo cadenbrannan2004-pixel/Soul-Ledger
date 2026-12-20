@@ -12,9 +12,9 @@ import pytest
 from soulledger import analytics, build_ranking
 from soulledger.analytics import KNOWN_MAJOR_PATCH, Filters, latest_major_patch
 from soulledger.api import DeadlockAPIClient
-from soulledger.assets import load_assets
+from soulledger.assets import Hero, load_assets
 from soulledger.build_ranking import rank_builds, score
-from soulledger.recommender import Tag
+from soulledger.recommender import Tag, shop_reasons
 
 FIXTURES = Path(__file__).with_name("fixtures")
 KELVIN, SEVEN, ABRAMS, HAZE = 12, 2, 6, 13
@@ -180,29 +180,122 @@ def test_fit_names_enemies_and_items_without_changing_the_order(
     assert ids(fitted) == ids(plain)
     assert "No reviewed traits for Haze." in fitted.warnings
     for build in fitted.builds:
-        assert [n.tag for n in build.fit] == [
-            Tag.ANTI_HEAL,
-            Tag.SPIRIT_RESIST,
-            Tag.CC_IMMUNITY,
+        assert [(n.need, n.enemy_ids) for n in build.fit] == [
+            ("Healing", (ABRAMS,)),
+            ("Spirit damage", (SEVEN,)),
+            ("Crowd control", (SEVEN,)),
         ]
         path = {i.item_id for s in build.item_path for i in s.items}
         for note in build.fit:
-            assert len(note.item_ids) == len(set(note.item_ids))
-            assert set(note.item_ids) <= path
-            assert all(assets.items.by_id[i].name in note.text for i in note.item_ids)
-            assert note.item_ids or "nothing in this build" in note.text
-        assert build.fit[0].enemy_ids == (ABRAMS,) and "Abrams" in build.fit[0].text
-        assert "Seven" in build.fit[1].text
+            found = [a.item_id for a in note.answers]
+            assert len(found) == len(set(found)) and set(found) <= path
+            assert all(assets.items.by_id[i].name in note.text for i in found)
+            assert bool(found) != bool(note.unanswered)
 
 
-def test_item_tags_count_once_and_skip_token_resistance(assets):
-    def tags(name):
-        return build_ranking._item_tags(assets.items.by_name(name).id, assets)
+WRAITH, DYNAMO, SILVER, HARROW, APOLLO, BILLY, PARADOX = 7, 11, 80, 87, 77, 72, 10
+BEBOP, MIRAGE, DRIFTER = 15, 52, 64
+CONTROLLERS = {
+    SEVEN: {"Stun"},
+    WRAITH: {"Lift"},
+    DYNAMO: {"Stun"},
+    SILVER: {"Movement lock"},
+    HARROW: {"Fear"},
+    APOLLO: {"Time stop"},
+    BILLY: {"Chain"},
+    PARADOX: {"Upgraded silence", "Swap"},
+    BEBOP: {"Hook"},
+    MIRAGE: {"Brief lift"},
+    DRIFTER: {"Upgraded silence"},
+}
 
-    assert Tag.SPIRIT_RESIST not in tags("Echo Shard")
-    # Innate and passive resistance on one item still make a single tag.
-    assert Tag.SPIRIT_RESIST in tags("Spirit Resilience")
-    assert Tag.BULLET_DEFENSE in tags("Metal Skin")
+
+def fit(assets, enemies, *names):
+    """Notes by need for a build holding the named items."""
+    for key in enemies:
+        assets.heroes.by_id.setdefault(key, Hero(key, f"H{key}", None, None, True))
+    items = [assets.items.by_name(n) for n in names]
+    section = build_ranking.PathSection(
+        "All",
+        False,
+        tuple(build_ranking.PathItem(i.id, i.name, i.shopable) for i in items),
+    )
+    enemies = {key: frozenset(traits) for key, traits in enemies.items()}
+    return {n.need: n for n in build_ranking._fit((section,), enemies, assets)}
+
+
+@pytest.mark.parametrize(
+    "name,fails_on",
+    [
+        ("Unstoppable", set()),
+        ("Reactive Barrier", {HARROW}),
+        ("Indomitable", {DYNAMO, APOLLO}),
+        ("Debuff Reducer", {DYNAMO, APOLLO, BEBOP}),
+        # These barriers and cleanses don't respond to control.
+        ("Grit", set(CONTROLLERS)),
+        ("Spirit Shielding", set(CONTROLLERS)),
+        ("Cheat Death", set(CONTROLLERS)),
+        # Too little debuff resist, and only sold in Street Brawl.
+        ("Cloak of Opportunity", set(CONTROLLERS)),
+    ],
+)
+def test_control_credits_only_items_that_work_on_each_hero(assets, name, fails_on):
+    note = fit(assets, CONTROLLERS, name)["Crowd control"]
+    works = set(CONTROLLERS) - fails_on
+    assert note.enemy_ids == tuple(CONTROLLERS)
+    assert {k for a in note.answers for k in a.enemy_ids} == works
+    assert set(note.unanswered) == fails_on
+    assert (name in note.text) == bool(works)
+    assert ("(not H" in note.text) == bool(works and fails_on)
+    assert ("No confirmed answer" in note.text) == bool(fails_on)
+    # Paradox's swap needs no upgrade. Drifter's silence does.
+    assert "after an upgrade for H64)" in note.text
+
+
+def test_items_combine_to_cover_a_need_and_count_once(assets):
+    note = fit(assets, CONTROLLERS, "Reactive Barrier", "Unstoppable")["Crowd control"]
+    # Unstoppable has both immunity and debuff resist.
+    assert len(note.answers) == 2 and not note.unanswered
+
+
+@pytest.mark.parametrize(
+    "trait,need,yes,no",
+    [
+        ("Gun", "Bullet damage", "Disarming Hex", "Silencer"),
+        ("Gun", "Bullet damage", "Suppressor", "Enchanter's Emblem"),
+        ("Gun", "Bullet damage", "Metal Skin", "Berserker"),
+        ("Mixed", "Bullet damage", "Weapon Shielding", "Spirit Shielding"),
+        ("Mixed", "Spirit damage", "Spirit Shielding", "Weapon Shielding"),
+        ("Spirit", "Spirit damage", "Silencer", "Echo Shard"),
+        ("Spirit", "Spirit damage", "Inhibitor", "Suppressor"),
+        ("Melee", "Melee damage", "Inhibitor", "Suppressor"),
+        ("Melee", "Melee damage", "Rebuttal", "Metal Skin"),
+        ("Mobile", "Mobility", "Slowing Hex", "Grit"),
+        ("Healing", "Healing", "Healbane", "Cheat Death"),
+        ("Tank", "High health", "Tankbuster", "Grit"),
+        ("Flight", "Flight", "Knockdown", "Majestic Leap"),
+        ("Stealth", "Stealth", "Stalker", "Grit"),
+    ],
+)
+def test_each_need_accepts_every_kind_of_answer(assets, trait, need, yes, no):
+    enemies = {SEVEN: {trait}}
+    note = fit(assets, enemies, yes, no)[need]
+    assert [a.item_id for a in note.answers] == [assets.items.by_name(yes).id]
+    assert note.text == f"{need} from Seven: {yes}."
+    gap = fit(assets, enemies, no)[need]
+    assert not gap.answers and gap.unanswered == (SEVEN,)
+    assert "No confirmed answer to Seven (looked for" in gap.text
+
+
+def test_every_normal_movement_lock_also_slows(assets):
+    tags = {i: {r.tag for r in reasons} for i, reasons in shop_reasons(assets).items()}
+    assert [
+        assets.items.by_id[i].name
+        for i, found in tags.items()
+        if Tag.MOBILITY_LOCK in found
+        and Tag.SLOW not in found
+        and assets.items.by_id[i].tier < 5
+    ] == []
 
 
 def test_thin_data_returns_what_exists_and_says_so(client, assets, data):

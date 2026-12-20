@@ -10,7 +10,12 @@ from soulledger.features import Priors
 from soulledger.recommender import Tag, item_reasons
 from soulledger.threats import Threat, rank_threats
 from soulledger.timeline import MatchState
-from soulledger.traits import hero_traits
+from soulledger.traits import (
+    CONTROL,
+    CONTROL_GAPS,
+    SECONDARY_CONTROL,
+    hero_traits,
+)
 
 
 @dataclass(frozen=True)
@@ -326,44 +331,6 @@ LOCKABLE = {
     63: "Sanguine Retreat",
     64: "Stalker's Mark teleport",
     77: "Flawless Advance",
-}
-
-# Partial votes are upgrade-dependent, conditional, brief, or restrict movement only.
-SECONDARY_CONTROL = {
-    "Upgraded silence",
-    "Grab",
-    "Hook",
-    "Movement lock",
-    "Brief lift",
-    "Swap",
-    "Brief stun",
-    "Stun after death",
-}
-CONTROL = {
-    "Stun",
-    "Root",
-    "Sleep",
-    "Silence",
-    "Lift",
-    "Hex",
-    "Petrify",
-    "Chain",
-    "Tether",
-    "Fear",
-    "Time stop",
-    "Banish",
-    "Disarm",
-} | SECONDARY_CONTROL
-# Heroes whose control a protection misses. The trigger lists on these pages decide,
-# read December 19, 2026 and recorded in docs/INTERACTIONS.md:
-# https://deadlock.wiki/Debuff_Reducer, https://deadlock.wiki/Reactive_Barrier and
-# https://deadlock.wiki/Unstoppable. They list every other control hero.
-CONTROL_GAPS = {
-    # Dynamo's Singularity, Apollo's Itani Lo Sahn, and the pull of Bebop's
-    # Grapple Arm. The wiki shortens only that arm's slow and upgrade debuff.
-    Tag.DEBUFF_RESIST: {11, 15, 77},
-    # Nurse Harrow's Lurking Terrors.
-    Tag.BARRIER: {87},
 }
 
 

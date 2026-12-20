@@ -360,7 +360,8 @@ builds, with the delay labeled.
     ability order and item path. Enemy fit and rationale are optional extras.
   - Done when: a component test renders a standalone ranking and optional fit.
   - Notes: show the M3-4 caveat, the proven mark, sample size and out-of-date
-    flags with each build. Mark unavailable items in the path.
+    flags with each build. Mark unavailable items in the path. Keep the fit
+    wording: no confirmed answer does not mean the build has none.
 - [ ] **M4-12** `feature`: End-to-end live companion check
   - Goal: one command runs service and web app; a documented manual test in a real game for
     both modes.

@@ -17,7 +17,7 @@ from soulledger.analytics import (
 from soulledger.api import DeadlockAPIClient, DeadlockAPIError
 from soulledger.assets import GameAssets, property_number
 from soulledger.recommender import Tag, item_reasons
-from soulledger.traits import hero_traits
+from soulledger.traits import CONTROL, CONTROL_GAPS, hero_traits
 
 CAVEAT = (
     "A build's win rate partly reflects who plays it. "
@@ -32,21 +32,61 @@ MARGIN = 2
 # Builds sharing this much of their items and maxing the same ability first are copies.
 COPY_OVERLAP = 0.8
 
-# Enemy traits and the M3-1 tags that answer them.
-ANSWERS = (
-    ("healing", {"Healing"}, Tag.ANTI_HEAL),
-    ("bullet damage", {"Gun"}, Tag.BULLET_DEFENSE),
-    ("spirit damage", {"Spirit"}, Tag.SPIRIT_RESIST),
-    ("melee damage", {"Melee"}, Tag.MELEE_RESIST),
-    ("high health", {"Tank"}, Tag.ANTI_TANK),
-    ("flight", {"Flight"}, Tag.ANTI_AIR),
-    ("stealth", {"Stealth"}, Tag.REVEAL),
-    ("mobility", {"Mobile"}, Tag.SLOW),
-    ("crowd control", {"Stun", "Sleep", "Root", "Silence"}, Tag.CC_IMMUNITY),
+# Enemy traits, the need they create and what an answer looks like. The last part is
+# shown when nothing is found, so keep it in step with _answers.
+NEEDS = (
+    ("Healing", {"Healing"}, "healing reduction"),
+    (
+        "Bullet damage",
+        {"Gun", "Mixed"},
+        "15% bullet resist, bullet immunity, a disarm, or a cut to fire rate or damage",
+    ),
+    (
+        "Spirit damage",
+        {"Spirit", "Mixed"},
+        "15% spirit resist, or a cut to spirit hits, spirit power or damage",
+    ),
+    ("Melee damage", {"Melee"}, "15% melee resist or a cut to damage"),
+    (
+        "High health",
+        {"Tank"},
+        "health-based damage, or a way to lower or ignore resistance",
+    ),
+    ("Flight", {"Flight"}, "a longer stun in the air or a pull to the ground"),
+    ("Stealth", {"Stealth"}, "a reveal"),
+    ("Mobility", {"Mobile"}, "a movement slow"),
+    (
+        "Crowd control",
+        CONTROL,
+        "immunity, 20% debuff resist, or a barrier or cleanse that control triggers",
+    ),
 )
+TAG_NEEDS = {
+    Tag.ANTI_HEAL: ("Healing",),
+    Tag.BULLET_DEFENSE: ("Bullet damage",),
+    # Not every kind of damage reduction affects every kind of damage.
+    Tag.DISARM: ("Bullet damage",),
+    "FireRateSlow": ("Bullet damage",),
+    "OutgoingDamagePenaltyPercent": ("Bullet damage", "Spirit damage", "Melee damage"),
+    "TechDamageReduction": ("Spirit damage",),
+    "TechPowerReduction": ("Spirit damage",),
+    "steals spirit power": ("Spirit damage",),
+    "SpiritDamageReductionProc": ("Spirit damage",),
+    Tag.SPIRIT_RESIST: ("Spirit damage",),
+    Tag.MELEE_RESIST: ("Melee damage",),
+    Tag.ANTI_TANK: ("High health",),
+    Tag.ANTI_AIR: ("Flight",),
+    Tag.REVEAL: ("Stealth",),
+    # Every normal item that locks movement skills also slows.
+    Tag.SLOW: ("Mobility",),
+}
 # Echo Shard's 5% resist is no reason to pick a build.
-MIN_RESIST = 15
-RESISTS = {Tag.BULLET_DEFENSE, Tag.SPIRIT_RESIST, Tag.MELEE_RESIST}
+MIN_STAT = {
+    Tag.BULLET_DEFENSE: 15,
+    Tag.SPIRIT_RESIST: 15,
+    Tag.MELEE_RESIST: 15,
+    Tag.DEBUFF_RESIST: 20,
+}
 
 
 @dataclass(frozen=True)
@@ -72,12 +112,21 @@ class AbilityStep:
 
 
 @dataclass(frozen=True)
-class FitNote:
-    """Items answering an enemy trait. No items means the build has a gap."""
+class FitAnswer:
+    """An item and the enemies it is known to work on."""
 
-    tag: Tag
-    item_ids: tuple[int, ...]
+    item_id: int
     enemy_ids: tuple[int, ...]
+
+
+@dataclass(frozen=True)
+class FitNote:
+    """What one need asks of a build. Unanswered means unconfirmed, not impossible."""
+
+    need: str
+    enemy_ids: tuple[int, ...]
+    answers: tuple[FitAnswer, ...]
+    unanswered: tuple[int, ...]
     text: str
 
 
@@ -171,21 +220,34 @@ def _outdated(
     return tuple(notes)
 
 
-def _item_tags(item_id: int, assets: GameAssets) -> set[Tag]:
-    """A set, so an item with both an innate and an active mode counts once."""
-    tags = set()
+def _answers(
+    item_id: int, enemies: dict[int, frozenset[str]], assets: GameAssets
+) -> dict[str, set[int]]:
+    """Enemies an item works on by need, however many effects it has for that need."""
+    found: dict[str, set[int]] = {}
     for effect in assets.item_effects.get(item_id, ()):
+        reasons = {}
         for reason in item_reasons(item_id, (effect,)):
             value = effect.properties.get(reason.evidence)
             if (
-                reason.tag in RESISTS
-                and value is not None
-                and not reason.evidence.endswith("PerStack")
-                and property_number(value) < MIN_RESIST
+                value is None
+                or reason.evidence.endswith("PerStack")
+                or abs(property_number(value)) >= MIN_STAT.get(reason.tag, 0)
             ):
-                continue
-            tags.add(reason.tag)
-    return tags
+                reasons[reason.tag] = reason.evidence
+        for tag, evidence in reasons.items():
+            for need in TAG_NEEDS.get(tag, TAG_NEEDS.get(evidence, ())):
+                found.setdefault(need, set()).update(enemies)
+        # Most barriers and cleanses ignore control. Reactive Barrier and
+        # Indomitable respond to it, on slightly different lists.
+        shields = [t for t in (Tag.CC_IMMUNITY, Tag.DEBUFF_RESIST) if t in reasons]
+        if reasons.get(Tag.BARRIER) == "VexBarrierCombatBarrier":
+            shields.append(Tag.CLEANSE if Tag.CLEANSE in reasons else Tag.BARRIER)
+        for tag in shields:
+            found.setdefault("Crowd control", set()).update(
+                enemies.keys() - CONTROL_GAPS.get(tag, set())
+            )
+    return found
 
 
 def _fit(
@@ -193,18 +255,56 @@ def _fit(
     enemies: dict[int, frozenset[str]],
     assets: GameAssets,
 ) -> tuple[FitNote, ...]:
-    available = {i.item_id: i.name for s in path for i in s.items if i.available}
-    tags = {item_id: _item_tags(item_id, assets) for item_id in available}
+    def names(keys) -> str:
+        return ", ".join(assets.heroes.by_id[key].name for key in keys)
+
+    def limits(targets, hit) -> str:
+        missed = tuple(key for key in targets if key not in hit)
+        if not missed:
+            return ""
+        if len(missed) < len(hit):
+            return f" (not {names(missed)})"
+        return f" ({names(hit)} only)"
+
+    # Tier 5 items only exist in Street Brawl.
+    items = {
+        i.item_id: i.name
+        for section in path
+        for i in section.items
+        if i.available and assets.items.by_id[i.item_id].tier < 5
+    }
+    works = {item_id: _answers(item_id, enemies, assets) for item_id in items}
     notes = []
-    for need, traits, tag in ANSWERS:
+    for need, traits, wanted in NEEDS:
         targets = tuple(key for key, has in enemies.items() if traits & has)
         if not targets:
             continue
-        answers = tuple(key for key in available if tag in tags[key])
-        names = ", ".join(assets.heroes.by_id[key].name for key in targets)
-        items = ", ".join(available[key] for key in answers)
-        text = f"{tag}: {items or 'nothing in this build'} for {need} from {names}."
-        notes.append(FitNote(tag, answers, targets, text))
+        answers = tuple(
+            FitAnswer(item_id, hit)
+            for item_id in items
+            if (hit := tuple(k for k in targets if k in works[item_id].get(need, ())))
+        )
+        covered = {key for answer in answers for key in answer.enemy_ids}
+        unanswered = tuple(key for key in targets if key not in covered)
+        # A silence that needs a late upgrade is easy to overrate at hero select.
+        late = [
+            k
+            for k in targets
+            if need == "Crowd control" and enemies[k] & CONTROL == {"Upgraded silence"}
+        ]
+        text = f"{need} from {names(targets)}:"
+        if late:
+            text = f"{need} from {names(targets)} (after an upgrade for {names(late)}):"
+        if answers:
+            text += " " + ", ".join(
+                items[a.item_id] + limits(targets, a.enemy_ids) for a in answers
+            )
+            text += "."
+        if unanswered:
+            text += (
+                f" No confirmed answer to {names(unanswered)} (looked for {wanted})."
+            )
+        notes.append(FitNote(need, targets, answers, unanswered, text))
     return tuple(notes)
 
 
@@ -212,7 +312,7 @@ def _describe(row: HeroBuildStats, average: float, hero: str, value: float) -> s
     gap = 100 * (row.wins / row.matches - average)
     side = "above" if gap >= 0 else "below"
     luck = (
-        f"at least {100 * value:.1f} points after allowing for luck"
+        f"a cautious lead of {100 * value:.1f} points after allowing for luck"
         if value > 0
         else "within the range luck could explain"
         if gap >= 0
@@ -332,7 +432,8 @@ def rank_builds(
         )
     proven = sum(b.proven for b in ranked)
     summary = (
-        f"{proven} of {len(ranked)} builds beat the {hero.name} average by more than luck."
+        f"{proven} of {len(ranked)} builds beat the {hero.name} average "
+        "by a margin luck is unlikely to explain."
         if proven
         else f"No {hero.name} build has clearly beaten the average yet."
     )

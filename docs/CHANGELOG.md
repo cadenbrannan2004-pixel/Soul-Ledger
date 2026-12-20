@@ -71,7 +71,8 @@ Do not edit between the markers.
   that needs only a hero. It compares each build with the hero's average, allows for
   luck by number of players and folds near copies. Each result has the Build ID,
   ability order, item path, sample size and any out-of-date flags. Enemy fit is an
-  optional note that never changes the order. `Build.ability_order` now separates
+  optional note that never changes the order. It checks crowd control per enemy and
+  reports unconfirmed answers rather than gaps. `Build.ability_order` now separates
   unlocks from point spends, and major patches are detected from the Steam notes.
 - M3-3: added a Python [draft buy plan](BUY_PLANS.md) with named enemy
   reasons, timing, component paths and hero-specific purchase evidence.

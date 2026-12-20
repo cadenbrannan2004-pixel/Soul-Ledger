@@ -48,6 +48,51 @@ This table excludes the copy rule. With copies folded the December overlap is
 two. A build can hold its place because the same strong players keep using it,
 so stability is not evidence of cause.
 
+## What "proven" means
+
+Proven describes the record in this period. The list picks the best of at least 250
+builds per hero, so some could pass by luck. We labeled builds in one period and
+checked whether they beat the hero's average in the next.
+
+| Periods | Proven builds | At or below average next | Clearly below next |
+|---|---:|---:|---:|
+| December 1 to 9, then 10 to 18 | 178 | 1 (0.6%) | 0 |
+| November 6 to 14, then 15 to 23 | 171 | 4 (2.3%) | 0 |
+| November 15 to 23, then December 10 to 18, across the patch | 177 | 17 (9.6%) | 5 |
+
+Within one patch that is 5 of 349, or 1.4%. All five scored below half a point.
+Had every build been exactly average, we would expect about 28 labels per period
+from luck alone, so most labels reflect a lasting difference. That difference
+includes the players, since many of the same people appear in both periods.
+
+The score itself is less certain. Within one patch 7% of proven builds later led by
+less than their score, and across the patch 28% did. The text therefore calls it a
+cautious lead and never a guaranteed minimum.
+
+## Enemy fit notes
+
+With a roster, each build gets a note per need. It names the enemies and the items
+that answer them, for example: "Crowd control from Wraith, Apollo: Unstoppable,
+Debuff Reducer (Wraith only)." Where nothing is known to work, it says "No confirmed
+answer" and lists what it looked for. That is not proof that the build has no answer.
+Counterspell, Ethereal Shift and manual cleanses, for example, are not credited
+against crowd control.
+
+| Need | What counts |
+|---|---|
+| Healing | Healing reduction |
+| Bullet damage | 15% bullet resist, bullet immunity, disarm, or a cut to fire rate or all damage |
+| Spirit damage | 15% spirit resist, or a cut to heavy spirit hits, spirit power, spirit damage or all damage |
+| Melee damage | 15% melee resist or a cut to all damage |
+| High health | Health-based damage, or lowering or ignoring resistance |
+| Flight | A longer stun in the air or a pull to the ground |
+| Stealth | A reveal |
+| Mobility | A movement slow |
+| Crowd control | Immunity, 20% debuff resist, Reactive Barrier or Indomitable, checked per enemy |
+
+Heroes reviewed as Mixed create both a bullet and a spirit need. Street Brawl
+items (tier 5) never count.
+
 ## Top fives
 
 "Old" means the build was last updated before the November 26 patch. Its record
