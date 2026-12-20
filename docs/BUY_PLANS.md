@@ -152,6 +152,17 @@ Team 0 includes Pocket, Drifter, Wraith, Vindicta, Mo & Krill, Silver.
 
 Team 1 includes Paige, Abrams, Holliday, Victor, Yamato, Seven.
 
+Wraith gets no control item. Paige, Abrams, Holliday and Seven each count
+once, even though Paige can both stun and root. Victor's stun after death
+adds half a vote. Paige adds another 0.45 as the top threat. That gives
+4.95 points, below the 5.25 threshold. The automatic exception requires
+five enemies with full votes, and Wraith faces only four.
+
+Across the replay, 269 of 972 buyer plans (27.7%) facing at least three
+enemies with the [Stun trait](HERO_TRAITS.md) fell below both requirements
+and got no control item. This count excludes brief and after-death stuns
+when identifying those three enemies.
+
 | Timing | Buy | Slot | Tier | Souls | Mode | Reason | Bought |
 |---|---|---|---:|---:|---|---|---:|
 | Midgame | Toxic Bullets | Weapon | 3 | 3,200 | passive | Stack bullet hits for max-health damage on Abrams and reduced healing on Victor. | 32.2% |

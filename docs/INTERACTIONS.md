@@ -4,7 +4,9 @@ The [Deadlock Wiki](https://deadlock.wiki) decides how abilities and items inter
 ([ADR-015](DECISIONS.md#adr-015-keep-draft-counters-separate-from-standalone-build-ranking)).
 The live API decides numbers such as costs, durations and percentages. Where the wiki
 contradicts the API or something the owner confirmed, keep the current behavior and
-list the conflict here. Code and tests never contact the wiki.
+list the conflict here. For the two Singularity cases below, the wiki's
+ability-specific trigger lists take precedence over general tooltip wording.
+Code and tests never contact the wiki.
 
 ## How each rule was checked
 
@@ -71,11 +73,19 @@ upgrade, not how much they matter. These nine heroes get half a vote:
 
 Durations come from the live API.
 
+### Vortex Web
+
+The [Unstoppable page](https://deadlock.wiki/Unstoppable) lists a root and
+a movement slow. The [live tooltip data](https://api.deadlock-api.com/v1/assets/items)
+for Vortex Web (1152158042), checked December 20, 2026, agrees. The active
+lists `StatusEffectImmobilize` and `SlowPercent` alongside the description
+of Slowing Hex. The [shop table](ITEM_TAGS.md) tags both the mobility
+lock and the movement slow.
+
 ## Conflicts left alone
 
 | Topic | Wiki | Other source | Current behavior |
 |---|---|---|---|
-| Vortex Web | The [Unstoppable page](https://deadlock.wiki/Unstoppable) lists a root and a movement slow | The [live tooltip](https://api.deadlock-api.com/v1/assets/items) says it applies Slowing Hex, which silences movement abilities | Tagged as a mobility lock and a slow |
 | Singularity and Indomitable | Does not trigger it | The live tooltips say the next stun is cleansed and that Singularity applies a stun | Follows the wiki |
 | Singularity, Itani Lo Sahn and Debuff Reducer | Not listed | The live tooltip says it shortens all negative effects | Follows the wiki |
 
