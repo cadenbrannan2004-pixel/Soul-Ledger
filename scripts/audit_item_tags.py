@@ -19,7 +19,7 @@ from soulledger.assets import (
 )
 from soulledger.buy_plan import ANSWERS, effect_strength
 from soulledger.recommender import OVERRIDES, Tag, item_reasons
-from soulledger.traits import REVIEWS, evidence, hero_traits
+from soulledger.traits import REVIEWS, evidence, hero_traits, mechanics_version
 
 ROOT = Path(__file__).resolve().parents[1]
 FIXTURE = ROOT / "tests/fixtures/shop-items.json"
@@ -291,9 +291,27 @@ def hero_warnings(assets: GameAssets) -> list[str]:
     for hero in assets.heroes.values():
         if not hero.selectable:
             continue
-        if hero_traits(assets, hero.id) is None:
-            version = kit_version(assets.kits.get(hero.id, ()))
-            warnings.append(f"Unreviewed kit for {hero.name} ({hero.id}) — {version}")
+        kit = assets.kits.get(hero.id, ())
+        version = kit_version(kit)
+        mechanics = mechanics_version(kit)
+        review = REVIEWS.get(hero.id)
+        if (
+            review
+            and review.name == hero.name
+            and version == review.version
+            and mechanics == review.mechanics
+        ):
+            continue
+        change = (
+            "Numbers changed"
+            if review
+            and version != review.version
+            and hero_traits(assets, hero.id) is not None
+            else "Unreviewed kit"
+        )
+        warnings.append(
+            f"{change} for {hero.name} ({hero.id}) — {version}, {mechanics}"
+        )
     for key in sorted(REVIEWS.keys() - assets.heroes.by_id.keys()):
         warnings.append(f"Missing or disabled hero {REVIEWS[key].name} ({key})")
     return warnings

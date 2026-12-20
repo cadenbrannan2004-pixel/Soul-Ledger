@@ -525,7 +525,7 @@ def buy_plan(
 
     reviewed = {}
     for threat in ranked:
-        traits = hero_traits(assets, threat.hero_id)
+        traits = hero_traits(assets, threat.hero_id, warnings)
         if traits is None:
             missing.append(threat.hero_id)
             warnings.append(f"No reviewed traits for {name(threat.hero_id)}.")
@@ -536,7 +536,7 @@ def buy_plan(
         (n for key, n in counts.items() if _sold(assets.items.by_id.get(key))),
         default=0,
     )
-    if hero_traits(assets, hero_id) is None:
+    if hero_traits(assets, hero_id, warnings) is None:
         warnings.append(
             f"No current review for {name(hero_id)}. The plan relies on past purchases."
         )

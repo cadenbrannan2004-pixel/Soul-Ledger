@@ -381,7 +381,9 @@ builds, with the delay labeled.
   - Notes: [Independent POST routes](ARCHITECTURE.md#hero-select-recommendations-m4-13)
     supply M4-10 and M4-11. The plan reuses daily purchase history and
     pre-match priors. Both routes include M3-1 tags and activation modes.
-    See [ADR-017](DECISIONS.md#adr-017-independent-hero-select-requests).
+    Both name heroes with [numeric balance changes](ARCHITECTURE.md#hero-evidence).
+    See [ADR-017](DECISIONS.md#adr-017-independent-hero-select-requests)
+    and [ADR-018](DECISIONS.md#adr-018-keep-reviewed-hero-traits-through-numeric-balance-changes).
 - [ ] **M4-14** `ui`: Live match finder
   - Goal: choose an active match or enter a match ID to open the live view.
   - Done when: component tests cover both paths and an unavailable match.

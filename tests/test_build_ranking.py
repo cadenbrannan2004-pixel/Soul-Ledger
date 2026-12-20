@@ -243,7 +243,9 @@ def test_fit_names_enemies_and_items_without_changing_the_order(
     client, assets, monkeypatch
 ):
     traits = {SEVEN: frozenset({"Spirit", "Stun"}), ABRAMS: frozenset({"Healing"})}
-    monkeypatch.setattr(build_ranking, "hero_traits", lambda _, key: traits.get(key))
+    monkeypatch.setattr(
+        build_ranking, "hero_traits", lambda _, key, warnings: traits.get(key)
+    )
     plain = rank(client, assets)
     fitted = rank(client, assets, enemies=(SEVEN, ABRAMS, HAZE, SEVEN))
     assert ids(fitted) == ids(plain)

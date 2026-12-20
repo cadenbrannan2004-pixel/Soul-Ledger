@@ -1069,8 +1069,9 @@ the overrides in `recommender.py`. The audit also checks each use in
 `ANSWERS` separately for availability, tier, price, tag, mode and minimum
 effect. A change can invalidate just one use of a dual-purpose item.
 The audit also compares the four signatures per selectable hero and
-prints a version for each unreviewed kit. Inspect the changed evidence
-before updating the single review table in `traits.py`. Recheck the damage
+lists both numeric changes and unreviewed kits. It prints the full kit
+version and the mechanics version in that order. Inspect the changed
+evidence before updating both fields in `REVIEWS` in `traits.py`. Recheck the damage
 judgment and patch-specific item uses in `buy_plan.py`. Run again with
 `--refresh` to update both recordings and Markdown tables. Inspect the
 diffs, adjust rule tests, then run `make check`. CI replays the recordings
@@ -1091,8 +1092,33 @@ Join the four signature class names in
 [heroes](https://api.deadlock-api.com/v1/assets/heroes) to
 [abilities](https://api.deadlock-api.com/v1/assets/items). Version the
 ordered keys, names, cleaned descriptions including upgrades, and property
-values. Even a balance edit can require review. Unknown or changed enemies
-lose their votes and produce named warnings. Other enemies still count.
+values. An exact match uses the current review. On any difference check
+the second version against [ADR-018](DECISIONS.md#adr-018-keep-reviewed-hero-traits-through-numeric-balance-changes).
+
+- Compare the four abilities in order. Keep their keys, names, wording,
+  property keys and rule evidence per ability. A missing or extra
+  signature, a renamed property or an effect moving between abilities
+  invalidates the review even when the combined trait list matches.
+- Allow changes to standalone decimal numbers in text and scalar values
+  with the same units (plain, meters, seconds or percent). Preserve signs
+  and zero because they can turn a benefit into a cost or disable an
+  effect. The charge delay field `AbilityCooldownBetweenCharge` accepts
+  both -1 and 0 as well as positive delays. Compare unknown formats literally.
+- A changed rule, such as a heal falling below its minimum, loses the
+  review. Some control rules only check for a positive duration. For those
+  abilities also guard properties ending in `Duration` or `Time` and
+  possible durations in tooltip text, including upgrades. Require review
+  if a change crosses 0.75 seconds (the brief stun boundary) or changes a
+  value below 0.2 seconds (Mirage's reviewed brief lift). This deliberately
+  treats bare numbers in control tooltips as possible durations.
+
+When only those balance numbers differ, keep the votes. Both recommendation
+routes name the affected enemies and buyer in `warnings`, even for an
+empty plan or a hero-only build request. Unknown or incompatible enemies
+lose their votes and get named warnings. Other enemies still count.
+The buyer's traits never determine purchases or build order.
+See the [balance patch replay](BUY_PLANS.md#balance-patch-replay).
+
 [The review table](HERO_TRAITS.md) separates rule evidence from judgment.
 Healing requires a substantial recovery property and supporting wording.
 For example, Scorn heals based on damage and Tag Along heals over time.
@@ -1387,7 +1413,9 @@ The [ranking](#community-build-ranking-m3-4) includes `summary`, `warnings`,
 `caveat` and up to five builds. Show `build_id`, `reason`, `matches`, `players`,
 `proven` and `outdated` alongside the ability order and item path. Each path
 item carries `available` and its shop `effects`. A missing item retains its ID.
-Only `fit` and trait warnings depend on opponents. An unanswered need has
+Only `fit` and opponent warnings depend on opponents. Show the ranking's
+`warnings` alongside fit notes, including balance changes for the selected
+hero even when browsing without opponents. An unanswered need has
 no confirmed answer in the path.
 
 Fetch stats first, then build details in rank order, then patch notes.

@@ -426,9 +426,12 @@ def rank_builds(
     warnings = []
     client.oldest_fallback_s = None
     window_start = filters.params()["min_unix_timestamp"]
+    # The selected hero never influences fit. Surface a balance warning even
+    # when browsing without a roster.
+    hero_traits(assets, hero_id, warnings)
     reviewed = {}
     for key in dict.fromkeys(enemies):
-        traits = hero_traits(assets, key)
+        traits = hero_traits(assets, key, warnings)
         if traits is None:
             enemy = assets.heroes.by_id.get(key)
             warnings.append(

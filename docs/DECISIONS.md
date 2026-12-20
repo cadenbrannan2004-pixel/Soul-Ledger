@@ -637,3 +637,35 @@ The app tracks loading and errors per panel. A failed purchase query leaves
 predictions and builds available. A failed matchup table affects both prediction
 and the plan. All three need the hero catalog. See the
 [API contract](ARCHITECTURE.md#hero-select-recommendations-m4-13).
+
+## ADR-018: Keep reviewed hero traits through numeric balance changes
+
+**Status:** Accepted
+**Date:** 2026-12-20
+
+### Context
+
+A single damage edit used to remove every vote from the affected hero.
+Version 6891 differs from the review on 12 heroes. Eleven differences are
+charge delays. The twelfth changes what determines Drifter's damage.
+
+### Decision
+
+Keep the review with a named warning when only numbers change and the
+same abilities still supply the same rule evidence. Check each signature
+independently, including upgrade wording, units and property names.
+Drop uncertain kits, including changes that can switch an effect off or
+make a control duration negligible. See the
+[comparison rules](ARCHITECTURE.md#hero-evidence).
+
+Show the warning for the selected hero and each affected opponent on the
+plan and the build ranking. Keep changed kits in the patch audit until
+someone reviews them again. Neither the draft prediction nor the order
+of community builds depends on this decision.
+
+### Consequences
+
+An old damage or mobility judgment can become less accurate after a
+balance change. A warning makes that uncertainty visible. Reordered
+upgrade text can still suppress useful evidence until review. See the
+[historical replay](BUY_PLANS.md#balance-patch-replay).

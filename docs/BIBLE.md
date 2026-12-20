@@ -143,9 +143,9 @@ hand. CI fails if it is stale.
 | `src/soulledger/__init__.py` | 0 | stub |
 | `src/soulledger/analytics.py` | 393 | implemented |
 | `src/soulledger/api.py` | 293 | implemented |
-| `src/soulledger/assets.py` | 270 | implemented |
+| `src/soulledger/assets.py` | 277 | implemented |
 | `src/soulledger/baseline.py` | 220 | implemented |
-| `src/soulledger/build_ranking.py` | 523 | implemented |
+| `src/soulledger/build_ranking.py` | 526 | implemented |
 | `src/soulledger/buy_plan.py` | 608 | implemented |
 | `src/soulledger/config.py` | 16 | implemented |
 | `src/soulledger/dataset.py` | 212 | implemented |
@@ -161,7 +161,7 @@ hand. CI fails if it is stale.
 | `src/soulledger/threats.py` | 147 | implemented |
 | `src/soulledger/timeline.py` | 179 | implemented |
 | `src/soulledger/train_win_model.py` | 264 | implemented |
-| `src/soulledger/traits.py` | 569 | implemented |
+| `src/soulledger/traits.py` | 678 | implemented |
 
 22 modules: 19 implemented, 3 stub. Lines are non-empty lines.
 
@@ -181,8 +181,9 @@ hand. CI fails if it is stale.
 | `tests/test_features.py` | 10 |
 | `tests/test_ingest.py` | 10 |
 | `tests/test_item_tags.py` | 18 |
+| `tests/test_patch_traits.py` | 7 |
 | `tests/test_probe_live_api.py` | 13 |
-| `tests/test_recommendations.py` | 17 |
+| `tests/test_recommendations.py` | 18 |
 | `tests/test_service.py` | 28 |
 | `tests/test_snapshot_assets.py` | 1 |
 | `tests/test_spikes.py` | 17 |
@@ -191,7 +192,7 @@ hand. CI fails if it is stale.
 | `tests/test_timeline.py` | 14 |
 | `tests/test_train_win_model.py` | 8 |
 
-308 tests in 21 files.
+316 tests in 22 files.
 
 ### Milestone progress (`docs/MILESTONES.md`)
 
@@ -228,6 +229,7 @@ hand. CI fails if it is stale.
 | ADR-015 | Keep draft counters separate from standalone build ranking | Accepted |
 | ADR-016 | Rank community builds by a cautious win rate | Accepted |
 | ADR-017 | Independent hero-select requests | Accepted |
+| ADR-018 | Keep reviewed hero traits through numeric balance changes | Accepted |
 
-17 ADRs recorded.
+18 ADRs recorded.
 <!-- AUTO-SYNC:END -->

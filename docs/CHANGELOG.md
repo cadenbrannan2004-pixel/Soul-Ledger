@@ -40,6 +40,11 @@ Do not edit between the markers.
 
 ### Milestone 4: Live In-Game Companion Web App
 
+- Plans and build fit notes keep [reviewed traits](ARCHITECTURE.md#hero-evidence)
+  after numeric balance edits when the same abilities still support them.
+  Both panels receive named warnings for opponents and the selected hero.
+  The patch audit still flags these kits for review. See the
+  [three-version replay](BUY_PLANS.md#balance-patch-replay).
 - M4-13: added independent [buy plan and community build routes](ARCHITECTURE.md#hero-select-recommendations-m4-13)
   and regenerated the web API types. Plans explain skipped needs and split
   timing, components and payment advice. Both routes include item effects,

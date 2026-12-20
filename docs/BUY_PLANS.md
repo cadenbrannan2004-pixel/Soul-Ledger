@@ -61,6 +61,39 @@ Toxic Bullets and Decay answer both tanks and healing. When another item already
 covers one of the two, they fill the other only if nothing else can. This answers
 healing in 42 plans that would otherwise skip it and never pairs them with Healbane.
 
+### Balance patch replay
+
+We changed only the signature kits in the same 6,000 plans. We fetched
+[heroes](https://api.deadlock-api.com/v1/assets/heroes?client_version=6891)
+and [abilities](https://api.deadlock-api.com/v1/assets/items?client_version=6891)
+with each historical `client_version`. The review, shop, draft, priors,
+purchase counts and one-flyer rule stayed fixed. Before, every changed
+kit lost its votes. Now the [balance rule](ARCHITECTURE.md#hero-evidence)
+keeps verified numeric changes with a warning.
+
+| Version | Changed of 44 | Kept with warning | Dropped | Empty before | Empty now |
+|---|---:|---:|---:|---:|---:|
+| 6891 | 12 | 11 | 1 | 1,845 (30.75%) | 287 (4.78%) |
+| 6835 | 25 | 13 | 12 | 3,736 (62.27%) | 1,705 (28.42%) |
+| 6807 | 35 | 17 | 18 | 5,037 (83.95%) | 2,508 (41.80%) |
+
+Empty includes both insufficient evidence and no special purchases.
+With all 44 kits at their reviewed versions, 147 plans were empty (2.45%).
+This measures coverage, not purchase quality or historical win rates.
+
+All changed heroes kept the same rule-based traits except Apollo in 6807,
+where Riposte also stunned. Wording still matters. In 6891 Drifter's
+Stalker's Mark lacks the current-health condition. Shiv's Slice and Dice
+lists the same bonuses in a different order in 6835 and 6807. Without
+confirmation of which upgrade supplies each bonus, both cases need review.
+
+As a cross-check we replayed the 1,500 random rosters per row from the
+original review (Python seed 2, December 6–19 priors and purchases).
+Using the actual changed kits, empty plans fell from 22.73% to 3.53%,
+59.80% to 27.20% and 85.13% to 43.93% respectively. The earlier simulation
+randomly removed 12, 23 or 35 heroes and used the original one-flyer
+rule. Those results are a separate experiment.
+
 ### One flying enemy
 
 For every 100 matches where players bought their hero's most popular available

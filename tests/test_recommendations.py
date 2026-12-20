@@ -458,3 +458,22 @@ def test_disabled_hero_with_no_games_has_insufficient_evidence(data, upstream):
     with TestClient(service.app) as client:
         ranking = client.post("/api/builds", json=BUILDS).json()
     assert ranking["status"] == "insufficient_evidence" and not ranking["builds"]
+
+
+def test_numeric_patch_warnings_reach_both_panels_for_buyer_and_enemy(data, upstream):
+    for key in ("ability_ice_grenade", "citadel_ability_bull_leap"):
+        ability = next(i for i in data["items"] if i.get("class_name") == key)
+        ability["properties"]["Damage"]["value"] = "95"
+    with TestClient(service.app) as client:
+        plan = client.post("/api/buy-plan", json=KELVIN).json()
+        plain = client.post("/api/builds", json={"hero_id": 12}).json()
+        fitted = client.post("/api/builds", json=BUILDS).json()
+    buyer = "Numbers for Kelvin changed since the review. Advice may be slightly off."
+    enemy = "Numbers for Abrams changed since the review. Advice may be slightly off."
+    assert plain["warnings"] == [buyer]
+    assert set(plan["warnings"]) == set(fitted["warnings"]) == {buyer, enemy}
+    assert not plan["missing_traits"] and plan["purchases"]
+    assert any("Abrams" in note["text"] for note in fitted["builds"][0]["fit"])
+    assert [b["build_id"] for b in plain["builds"]] == [
+        b["build_id"] for b in fitted["builds"]
+    ]
