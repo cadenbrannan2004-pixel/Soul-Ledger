@@ -136,6 +136,11 @@ def _stats(
                     0 <= row.wins <= getattr(row, played)
                 ):
                     raise ValueError(f"Invalid match counts for {endpoint}")
+                if (
+                    isinstance(row, HeroBuildStats)
+                    and not 0 <= row.players <= row.matches
+                ):
+                    raise ValueError("Invalid community build player count")
             if require_data and not any(getattr(row, played) for row in result):
                 raise ValueError(f"No matches for {endpoint}")
         return result
@@ -254,31 +259,36 @@ def _count(value: Any) -> int:
 
 
 def _build(row: dict[str, Any]) -> Build:
+    def label(value: Any) -> str:
+        if not isinstance(value, str):
+            raise ValueError("Invalid community build or section name")
+        return value
+
     hero = row["hero_build"]
     details = hero["details"]
     order = details.get("ability_order") or {}
     return Build(
-        hero_build_id=hero["hero_build_id"],
-        hero_id=hero["hero_id"],
-        name=hero["name"],
+        hero_build_id=_count(hero["hero_build_id"]),
+        hero_id=_count(hero["hero_id"]),
+        name=label(hero["name"]),
         version=hero["version"],
         last_updated=_count(hero["last_updated_timestamp"]),
         num_favorites=row.get("num_favorites"),
         num_weekly_favorites=row.get("num_weekly_favorites"),
         ability_order=tuple(
             AbilityEvent(
-                change["ability_id"],
+                _count(change["ability_id"]),
                 # Currency 2 unlocks an ability and currency 1 upgrades it.
                 unlock=change["currency_type"] == 2,
-                cost=-change["delta"],
+                cost=_count(-change["delta"]),
             )
             for change in order.get("currency_changes") or []
         ),
         item_path=tuple(
             ItemGroup(
-                group["name"],
+                label(group["name"]),
                 bool(group.get("optional")),
-                tuple(mod["ability_id"] for mod in group.get("mods") or []),
+                tuple(_count(mod["ability_id"]) for mod in group.get("mods") or []),
             )
             for group in details["mod_categories"]
         ),

@@ -40,6 +40,12 @@ Do not edit between the markers.
 
 ### Milestone 4: Live In-Game Companion Web App
 
+- M4-13: added independent [buy plan and community build routes](ARCHITECTURE.md#hero-select-recommendations-m4-13)
+  and regenerated the web API types. Plans explain skipped needs and split
+  timing, components and payment advice. Both routes include item effects,
+  activation modes and warnings. Purchase history loads alongside matchup
+  data so a slow purchase query leaves predictions available. The panels
+  remain with M4-10 and M4-11.
 - Hero select uses Hidden King and Archmother, labels the draft outlook
   and calls out drafts without strong counters. A rounded tie on one
   side no longer triggers an uneven-history warning for nearly equal rates.
@@ -60,7 +66,6 @@ Do not edit between the markers.
   list get named warnings. Unknown-side explanations select standout heroes
   from their averaged contributions. Missing or invalid models and unavailable
   matchup tables return 503. Save and load both reject invalid calibration.
-  M4-13 tracks item plans and ranked builds after Milestone 3.
 - M4-1: added a local FastAPI service with health, hero and item endpoints
   and typed OpenAPI responses. Startup refreshes assets after 24 hours or
   on demand and keeps the last good copy on outages or invalid responses.
@@ -98,7 +103,7 @@ Do not edit between the markers.
   and Phantom Strike. Heroic Aura's reason now covers nearby friendly
   units, including the buyer.
   Recorded the owner’s item clarifications and independent build browsing
-  decision. The endpoint and panel remain with M4-13 and M4-10.
+  decision. M4-13 serves the plan and M4-10 tracks the panel.
 - M3-1: added fifteen buyer-facing counter tags from shop tooltips. The
   [full shop table](ITEM_TAGS.md) lists 85 tagged items and 88 untagged
   items. It preserves each activation mode. The patch audit reports

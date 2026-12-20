@@ -1,0 +1,281 @@
+"""Hero-select routes with recorded kits, item counts, matchups and Kelvin builds."""
+
+import json
+from concurrent.futures import ThreadPoolExecutor
+from functools import partial
+from pathlib import Path
+from threading import Event
+from unittest.mock import Mock
+
+import httpx
+import pytest
+from fastapi.testclient import TestClient
+
+from soulledger.analytics import DAY
+from soulledger.api import DeadlockAPIClient
+from soulledger.service import app as service
+
+FIXTURES = Path(__file__).with_name("fixtures")
+START = 1797485444
+DRAFT = dict(
+    your_team=[13, 67, 79, 64, 19, 72], enemy_team=[63, 66, 4, 18, 6, 11], hero_id=13
+)
+KELVIN = DRAFT | {"hero_id": 12, "your_team": [12, 67, 79, 64, 19, 72]}
+BUILDS = {"hero_id": 12, "enemy_team": DRAFT["enemy_team"]}
+
+
+@pytest.fixture
+def data(recorded_draft):
+    recorded = json.loads((FIXTURES / "kelvin-builds.json").read_text())
+    ids = {v: int(k) for k, v in recorded["abilities"].items()}
+    for row in recorded_draft["items"]:
+        if row["type"] == "ability" and row["name"] in ids:
+            row["id"] = ids[row["name"]]
+    for name in ("hero-counter-stats", "hero-synergy-stats"):
+        recorded_draft[name] = json.loads((FIXTURES / f"{name}.json").read_text())
+    return recorded_draft | {
+        "big-days": [],
+        "patches": [{"source": "steam", "content": "Minor fixes"}],
+        "hero-build-stats": recorded["stats"],
+        "builds": recorded["builds"],
+    }
+
+
+@pytest.fixture
+def upstream(data, monkeypatch, tmp_path):
+    calls = []
+
+    def respond(request):
+        name = request.url.path.split("/")[-1]
+        calls.append(name)
+        rows = data[name]
+        if rows is None:
+            raise httpx.ConnectError("private upstream details")
+        if name == "builds":
+            wanted = int(request.url.params["build_id"])
+            rows = [r for r in rows if r["hero_build"]["hero_build_id"] == wanted]
+        return httpx.Response(200, json=rows)
+
+    monkeypatch.setattr(service, "time", lambda: START)
+    monkeypatch.setattr(
+        service,
+        "DeadlockAPIClient",
+        partial(
+            DeadlockAPIClient,
+            base_url="https://example.org",
+            api_key="",
+            cache_dir=tmp_path,
+            transport=httpx.MockTransport(respond),
+        ),
+    )
+    return calls
+
+
+def test_plan_alone_explains_both_effects_and_skipped_control(upstream):
+    with TestClient(service.app) as client:
+        plan = client.post("/api/buy-plan", json=DRAFT).json()
+    assert plan["status"] == "ready" and not plan["warnings"]
+    first = plan["purchases"][0]
+    assert first["item"]["name"] == "Toxic Bullets"
+    assert first["timing"] == "Midgame" and not first["buy_separately"]
+    assert first["item"]["slot"] == "Weapon" and first["item"]["tier"] == 3
+    assert first["item"]["cost"] == 3200
+    assert first["needs"] == ["Healing", "Tank"]
+    assert [(e["tag"], e["mode"]) for e in first["effects"]] == [
+        ("Anti-heal", "passive"),
+        ("Anti-tank", "passive"),
+    ]
+    assert "Abrams" in first["reason"] and 6 in first["enemy_ids"]
+    control = next(n for n in plan["skipped"] if n["need"] == "Control")
+    assert control["reason"] == "below_threshold"
+    assert control["score"] < control["threshold"] == 5.25
+    assert "hero-build-stats" not in upstream and "builds" not in upstream
+
+
+def test_hero_alone_and_opponents_have_same_ranking(data, upstream):
+    # Preserve a legacy item in the author's path even though the shop lost it.
+    path = data["builds"][0]["hero_build"]["details"]["mod_categories"]
+    legacy = path[0]["mods"][0]["ability_id"]
+    next(i for i in data["items"] if i.get("id") == legacy)["shopable"] = False
+    with TestClient(service.app) as client:
+        plain = client.post("/api/builds", json={"hero_id": 12}).json()
+        fitted = client.post("/api/builds", json=BUILDS).json()
+    assert plain["status"] == "ready" and "who plays it" in plain["caveat"]
+    assert [b["build_id"] for b in plain["builds"]] == [
+        986185,
+        722326,
+        648201,
+        844685,
+        229306,
+    ]
+    for left, right in zip(plain["builds"], fitted["builds"], strict=True):
+        assert not left["fit"] and right["fit"]
+        assert left == right | {"fit": []}
+    best = fitted["builds"][0]
+    assert best["proven"] and best["players"] == 6882 and best["matches"] == 16055
+    assert (
+        "Kelvin" in best["reason"] and "before the major patch" in best["outdated"][0]
+    )
+    assert best["ability_order"][0]["name"] == "Frost Grenade"
+    assert any("Abrams" in note["text"] for note in best["fit"])
+    missing = best["item_path"][0]["items"][0]
+    assert (
+        missing["item_id"] == legacy
+        and not missing["available"]
+        and not missing["effects"]
+    )
+    assert any(i["effects"] for s in best["item_path"] for i in s["items"])
+    assert not {"item-stats", "hero-counter-stats", "hero-synergy-stats"}.intersection(
+        upstream
+    )
+
+
+def test_stalled_purchases_do_not_block_predictions_or_builds(upstream, monkeypatch):
+    started, release = Event(), Event()
+    load = service.purchase_history
+
+    def stall(client, cutoff):
+        started.set()
+        assert release.wait(10)
+        return load(client, cutoff)
+
+    monkeypatch.setattr(service, "purchase_history", stall)
+    with TestClient(service.app) as client, ThreadPoolExecutor(3) as pool:
+        plan = pool.submit(client.post, "/api/buy-plan", json=KELVIN)
+        try:
+            assert started.wait(5)
+            prediction = pool.submit(client.post, "/api/matchup", json=KELVIN)
+            builds = pool.submit(client.post, "/api/builds", json=BUILDS)
+            assert "win_probability" in prediction.result(5).json()
+            assert builds.result(5).json()["builds"]
+        finally:
+            release.set()
+        assert plan.result(5).json()["purchases"]
+    assert (
+        upstream.count("hero-counter-stats")
+        == upstream.count("hero-synergy-stats")
+        == 1
+    )
+
+
+def test_plan_and_prediction_share_the_day_and_refresh_at_midnight(
+    upstream, monkeypatch
+):
+    clock = Mock(return_value=START)
+    history = Mock(wraps=service.purchase_history)
+    monkeypatch.setattr(service, "time", clock)
+    monkeypatch.setattr(service, "purchase_history", history)
+    with TestClient(service.app) as client:
+        for day in range(2):
+            clock.return_value = START + day * DAY
+            assert client.post("/api/matchup", json=DRAFT).is_success
+            plan = client.post("/api/buy-plan", json=DRAFT).json()
+            clock.return_value += 1
+            assert (
+                client.post("/api/buy-plan", json=DRAFT | {"side": "Team1"}).json()
+                == plan
+            )
+            assert history.call_count == day + 1
+            for name in ("hero-counter-stats", "hero-synergy-stats", "item-stats"):
+                assert upstream.count(name) == day + 1
+
+
+@pytest.mark.parametrize(
+    "failed,expected",
+    [
+        ("item-stats", (200, 503, 200)),
+        ("hero-build-stats", (200, 200, 503)),
+        ("hero-counter-stats", (503, 503, 200)),
+        ("model", (503, 200, 200)),
+    ],
+)
+def test_failures_are_local_and_retryable(
+    data, upstream, monkeypatch, failed, expected
+):
+    if failed == "model":
+        monkeypatch.setattr(
+            service.WinModel, "load", Mock(side_effect=FileNotFoundError())
+        )
+    else:
+        good = data[failed]
+        data[failed] = None
+    with TestClient(service.app) as client:
+        for path, body, code in zip(
+            ("matchup", "buy-plan", "builds"),
+            (KELVIN, KELVIN, BUILDS),
+            expected,
+            strict=True,
+        ):
+            r = client.post("/api/" + path, json=body)
+            assert r.status_code == code and "private upstream" not in r.text
+            if code == 503:
+                assert r.json()["detail"]
+            elif path != "matchup":
+                assert r.json()["status"] == "ready"
+        if failed != "model":
+            data[failed] = good
+            assert client.post("/api/buy-plan", json=KELVIN).json()["status"] == "ready"
+            assert client.post("/api/builds", json=BUILDS).json()["status"] == "ready"
+
+
+def test_quiet_draft_and_missing_evidence_are_distinct(data, upstream):
+    data["hero-build-stats"] = []
+    mixed = dict(
+        your_team=[10, 7, 6, 18, 3, 13], enemy_team=[84, 87, 52, 2, 15, 81], hero_id=10
+    )
+    with TestClient(service.app) as client:
+        quiet = client.post("/api/buy-plan", json=mixed).json()
+        sparse = client.post("/api/buy-plan", json=mixed | {"hero_id": 7}).json()
+        builds = client.post("/api/builds", json=BUILDS).json()
+    assert not quiet["purchases"] and quiet["status"] == "no_special_purchases"
+    assert not sparse["purchases"] and sparse["status"] == "insufficient_evidence"
+    assert not builds["builds"] and builds["status"] == "insufficient_evidence"
+
+
+def test_build_lookup_outage_and_missing_traits_are_visible(data, upstream):
+    data["builds"] = None
+    next(h for h in data["heroes"] if h["id"] == 6)["items"] = {}
+    with TestClient(service.app) as client:
+        builds = client.post("/api/builds", json=BUILDS).json()
+        plan = client.post("/api/buy-plan", json=KELVIN).json()
+    assert not builds["builds"] and builds["status"] == "unavailable"
+    assert "Build 986185 could not be read." in builds["warnings"]
+    assert "No reviewed traits for Abrams." in builds["warnings"]
+    assert plan["missing_traits"] == [6] and "Abrams" in plan["warnings"][0]
+
+
+def test_bad_build_data_can_be_retried_without_losing_other_builds(data, upstream):
+    leader = data["hero-build-stats"][0]
+    players = leader["players"]
+    leader["players"] = -200
+    section = data["builds"][0]["hero_build"]["details"]["mod_categories"][0]
+    with TestClient(service.app) as client:
+        assert client.post("/api/builds", json=BUILDS).status_code == 503
+        leader["players"] = players
+        section["name"] = None
+        partial = client.post("/api/builds", json=BUILDS).json()
+        assert partial["status"] == "ready" and len(partial["builds"]) == 5
+        assert "Build 986185 could not be read." in partial["warnings"]
+        section["name"] = "Lane"
+        repaired = client.post("/api/builds", json=BUILDS).json()
+        assert repaired["builds"][0]["build_id"] == 986185
+
+
+@pytest.mark.parametrize(
+    "path,body,code",
+    [
+        ("buy-plan", {"hero_id": 12}, 422),
+        ("buy-plan", KELVIN | {"hero_id": 6}, 400),
+        ("builds", {"hero_id": True}, 422),
+        ("builds", {"hero_id": 999}, 400),
+        ("builds", BUILDS | {"enemy_team": [1, 2]}, 422),
+        ("builds", BUILDS | {"enemy_team": [1, 2, 3, 4, 6, 6]}, 400),
+        ("builds", BUILDS | {"enemy_team": [1, 2, 3, 4, 6, 12]}, 400),
+        ("builds", BUILDS | {"enemy_team": [1, 2, 3, 4, 6, 999]}, 400),
+        ("builds", KELVIN, 422),
+    ],
+)
+def test_invalid_picks_skip_all_analytics(upstream, path, body, code):
+    with TestClient(service.app) as client:
+        assert client.post("/api/" + path, json=body).status_code == code
+    assert upstream == ["heroes", "items", "build-tags"]

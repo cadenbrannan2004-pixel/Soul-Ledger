@@ -1,8 +1,6 @@
 """Recorded signature abilities, shop and hero-bucketed purchase counts."""
 
-import json
 from dataclasses import replace
-from pathlib import Path
 
 import httpx
 import pytest
@@ -25,7 +23,6 @@ from soulledger.service.matchup import MatchupRequest
 from soulledger.threats import rank_threats
 from soulledger.traits import REVIEWS, hero_traits
 
-FIXTURES = Path(__file__).with_name("fixtures")
 START = 1797485444
 EMPTY = Priors(START - 1, {}, {}, {}, ())
 HEALERS = [63, 66, 4, 18, 6, 11]
@@ -33,42 +30,8 @@ MIXED = [84, 87, 52, 2, 15, 81]
 
 
 @pytest.fixture
-def audit(monkeypatch):
-    monkeypatch.syspath_prepend(str(FIXTURES.parents[1] / "scripts"))
-    import audit_item_tags
-
-    return audit_item_tags
-
-
-@pytest.fixture
-def catalog(tmp_path, audit):
-    # Reconstruct only fields consumed by the live loader from the trimmed audit.
-    heroes = []
-    items = json.loads(audit.FIXTURE.read_text())
-    rows = json.loads(audit.HERO_FIXTURE.read_text())
-    for row in rows:
-        slots = {}
-        for n, a in enumerate(row["kit"], 1):
-            slots[f"signature{n}"] = a["key"]
-            items.append(
-                dict(
-                    type="ability",
-                    class_name=a["key"],
-                    name=a["name"],
-                    description={"desc": a["text"]},
-                    properties={k: {"value": v} for k, v in a["properties"].items()},
-                )
-            )
-        heroes.append(
-            dict(id=row["id"], name=row["name"], player_selectable=True, items=slots)
-        )
-    assert audit.hero_recording(heroes, items) == rows
-    paths = {
-        "heroes": heroes,
-        "items": items,
-        "build-tags": [],
-        "item-stats": json.loads((FIXTURES / "item-stats.json").read_text()),
-    }
+def catalog(tmp_path, recorded_draft):
+    paths = recorded_draft
 
     def respond(request):
         return httpx.Response(200, json=paths[request.url.path.split("/")[-1]])
@@ -271,6 +234,10 @@ def test_one_flyer_requires_support_for_each_item(
     assert rank_threats(state, 14, priors)[0].counters_you
     plan = buy_plan(state, 14, priors, assets, history)
     assert [p.item.name for p in plan.purchases] == ([expected] if expected else [])
+    if not expected:
+        assert plan.status == "insufficient_evidence"
+        flight = next(n for n in plan.skipped if n.need == "Flight")
+        assert flight.reason == "no_supported_item" and flight.enemy_ids == (3,)
 
 
 @pytest.mark.parametrize("item,count", [("Knockdown", 20), ("Phantom Strike", 50)])
@@ -303,6 +270,8 @@ def test_overlapping_answers_and_upgrade_components_only_used_once(catalog):
     plan = buy_plan(state, 13, EMPTY, assets, PurchaseHistory(START - 1, {13: counts}))
     assert len(plan.purchases) == 3
     assert sum("full price" in p.when for p in plan.purchases) == 1
+    (separate,) = [p for p in plan.purchases if p.buy_separately]
+    assert separate.timing == "Early fights" and not separate.components
     assert sum(c.name == "Grit" for p in plan.purchases for c in p.components) == 1
     assert sum(p.item.name in {"Toxic Bullets", "Decay"} for p in plan.purchases) == 1
 
@@ -583,6 +552,7 @@ def test_five_item_limit_compares_each_need_to_its_threshold(catalog):
     )
     history.by_hero[72][assets.items.by_name("Tankbuster").id] = 25
     plan = buy_plan(state, 72, priors, assets, history)
+    assert [n.need for n in plan.skipped if n.reason == "plan_full"] == ["Tank"]
     assert {p.item.name for p in plan.purchases} == {
         "Knockdown",
         "Stalker",

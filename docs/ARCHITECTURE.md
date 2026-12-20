@@ -1083,7 +1083,7 @@ Call `analytics.purchase_history(client, state.start_time)` and pass
 its result to `buy_plan.buy_plan(state, hero_id, priors, assets, history)`.
 Only draft states qualify. Use whole-match priors as in ADR-009 and
 ADR-010. The [eleven real examples](BUY_PLANS.md) include the comparison
-with winning purchases. This Python function does not change the public API.
+with winning purchases. [M4-13](#hero-select-recommendations-m4-13) serves the result.
 
 ### Hero evidence
 
@@ -1259,17 +1259,19 @@ mobility needs no second rule. A test checks this against the recorded shop.
 
 A cold ranking takes about three seconds and a cached one a fraction of that.
 
-## Local API (M4-1, M4-2)
+## Local API (M4-1, M4-2, M4-13)
 
 [Run the FastAPI service](../README.md#run-the-local-api) on `127.0.0.1:8000`.
 Each process loads one `GameAssets` and one `WinModel` at startup. FastAPI's
-lifespan state shares both and a single `DeadlockAPIClient` until shutdown.
-A lock serializes matchup requests for the local user so concurrent requests
-share a single cache fill and take turns using the booster.
+lifespan state shares both until shutdown. The service keeps three
+`DeadlockAPIClient` instances. Each has just one caller at a time.
+`matchup_lock` protects the main client, the daily priors and the booster.
+The build client has its own lock. Only the purchase worker uses the third client.
 Startup fetches missing entries and refreshes heroes, items and build tags
 independently once each cache entry reaches 24 hours. To refresh all three
 after a patch, prefix the run command with `SOULLEDGER_REFRESH_ASSETS=1`.
-The service uses a five-second HTTP timeout and no retries. `make web-assets`
+The service uses a five-second HTTP timeout (ten for the larger purchase
+query) and no retries. `make web-assets`
 bypasses the disk cache and updates only the demo catalog.
 
 The service requires at least one hero and one upgrade. If a refresh fails
@@ -1329,7 +1331,62 @@ restored from Git and the service restarted. The first matchup for a UTC day loa
 preceding 14 complete days of counter and synergy stats. Validate both
 tables before caching. A failed fetch, invalid table or table with no
 games returns 503 and the next request can retry. Missing individual pairs
-follow the normal sparse-history rules. M4-13 adds independent access to the plan and builds.
+follow the normal sparse-history rules.
+
+### Hero-select recommendations (M4-13)
+
+Call the two routes independently or concurrently with `/api/matchup`
+([ADR-017](DECISIONS.md#adr-017-independent-hero-select-requests)).
+Neither route needs the model. Both use strict integer IDs from the service
+catalog, return 422 for malformed bodies and 400 for unknown or duplicate
+heroes. HTTP 503 with `detail` means required data could not be loaded.
+Keep other results visible and retry the failed request. See the
+[curl examples](../README.md#get-a-buy-plan-or-browse-builds).
+
+**`POST /api/buy-plan`** accepts the same `MatchupRequest` as prediction.
+The buyer must be on your team. Side has no effect on the order.
+The plan and prediction share the same pre-match priors. A single worker
+loads purchase history in parallel with those priors and keeps one successful
+result per UTC day in memory. Both windows end before that day's midnight.
+The plan releases `matchup_lock` before waiting for purchases. Failures
+can be retried without restarting.
+
+| Plan status | What to show |
+|---|---|
+| `ready` | Up to five purchases in price order, with any warnings |
+| `no_special_purchases` | No need qualified in a fully reviewed draft. Follow the usual build. |
+| `insufficient_evidence` | Purchase history, trait coverage or item fit could not support advice. Show `summary` and `warnings`. |
+
+Each purchase has a full shop `item`, a primary `tag` and `mode`, a named
+`reason`, `enemy_ids` and the actual `needs` covered. Show `timing` separately
+from `components`. When `buy_separately` is true, another upgrade uses the
+component, so pay full price. `effects` lists all shop tags with their modes.
+For example, Toxic Bullets can cover both Healing and Tank with passive
+anti-heal and anti-tank effects. A tag alone does not mean the plan chose
+that use.
+
+`missing_traits` lists unreviewed enemies. For each need with votes but no
+purchase, `skipped` gives the voting enemies, score, threshold and reason.
+`below_threshold` includes the check for five full control votes.
+`no_supported_item` means no item passed the purchase and effect checks.
+`plan_full` means five higher priorities took the slots. Without enough
+purchase history the planner stops before voting.
+
+**`POST /api/builds`** takes `hero_id` and optionally `enemy_team` with six
+other heroes. No draft history, purchase query or model is needed.
+The [ranking](#community-build-ranking-m3-4) includes `summary`, `warnings`,
+`caveat` and up to five builds. Show `build_id`, `reason`, `matches`, `players`,
+`proven` and `outdated` alongside the ability order and item path. Each path
+item carries `available` and its shop `effects`. A missing item retains its ID.
+Only `fit` and trait warnings depend on opponents. An unanswered need has
+no confirmed answer in the path.
+
+Build status is `ready` with at least one result, including partial results.
+It is `insufficient_evidence` when no build has enough games. If stats loaded
+but every build lookup failed, the response retains the average and warnings
+with `status` set to `unavailable`. Failure to load the stats themselves returns
+503. A build with a malformed name, item ID or section is skipped and can be
+retried. No route changes the fields returned by `/api/items`.
 
 ## Dual-mode live companion
 
@@ -1368,7 +1425,7 @@ the last known state.
 | `traits.py` | Implemented (M3-3) | Reviewed hero kits, evidence and which protections work on each control effect. |
 | `buy_plan.py` | Implemented (M3-3) | Hero-select counter purchases and named reasons. |
 | `build_ranking.py` | Implemented (M3-4) | Community builds ranked by their own record, with optional enemy fit. |
-| `service/app.py` | Implemented (M4-1, M4-2) | Local FastAPI service for health, heroes, items and matchups. |
+| `service/app.py` | Implemented (M4-1, M4-2, M4-13) | Local FastAPI service for health, heroes, items, matchups, draft purchases and community builds. |
 | `service/matchup.py` | Implemented (M4-2) | Draft validation, calibrated factors and ranked threats for the selected hero. |
 | `service/live.py` | Stub (M4) | Live adapter: polls active matches, reads the SSE stream, keeps the match state current. |
 

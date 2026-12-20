@@ -249,7 +249,7 @@ builds, with the delay labeled.
     covers calibration and averaging. Show `unmodeled_pick` warnings for heroes
     outside training. The service loads the bundled model on startup
     ([ADR-013](DECISIONS.md#adr-013-ship-the-win-model-in-git)).
-    M4-13 adds recommendations after M3-3 and M3-4.
+    M4-13 serves recommendations separately from this prediction.
 - [ ] **M4-3** `api`: Live adapter for active matches and the SSE stream
   - Goal: `soulledger.service.live` follows one match, keeps its match state current, reports the
     data's delay, and falls back to Instant Matchup Mode if the match is lost.
@@ -352,7 +352,8 @@ builds, with the delay labeled.
     components, tier, slot, soul cost, activation and named enemy reasons.
     Show `+Win%` only with supported live next-item estimates.
   - Done when: a component test renders a recorded recommendation.
-  - Notes: Distinguish missing data from a draft needing no special purchases.
+  - Notes: Use [`POST /api/buy-plan`](ARCHITECTURE.md#hero-select-recommendations-m4-13).
+    Distinguish missing data from a draft needing no special purchases.
     Show the reason label and distinguish activated or triggered
     effects, including items with both. Allow an item without a counter tag.
 - [ ] **M4-11** `ui`: Community build panel with Build ID
@@ -360,7 +361,8 @@ builds, with the delay labeled.
     Default to merit (win rate and popularity). Show copyable in-game Build ID,
     ability order and item path. Enemy fit and rationale are optional extras.
   - Done when: a component test renders a standalone ranking and optional fit.
-  - Notes: show the M3-4 caveat, the proven mark, sample size and out-of-date
+  - Notes: Use [`POST /api/builds`](ARCHITECTURE.md#hero-select-recommendations-m4-13).
+    Show the M3-4 caveat, the proven mark, sample size and out-of-date
     flags with each build. Mark unavailable items in the path. Keep the fit
     wording: no confirmed answer does not mean the build has none.
 - [ ] **M4-12** `feature`: End-to-end live companion check
@@ -370,16 +372,16 @@ builds, with the delay labeled.
   - Notes: in the manual test, compare the stream's game clock with the in-game clock to pin
     down the spectator delay (ADR-004). Check when spike alerts arrive and how
     many fire during a real live game.
-- [ ] **M4-13** `api`: Counter-item plan and ranked builds for Instant Matchup Mode
+- [x] **M4-13** `api`: Counter-item plan and ranked builds for Instant Matchup Mode
   - Goal: offer M3-3 and M3-4 independently alongside M4-2 predictions.
     Rank builds by their own merit by default (win rate and popularity).
     Enemy fit adds context when supplied. A hero alone suffices for builds.
   - Done when: endpoint tests cover each choice alone and both together,
     including named reasons, Build IDs and independent failure handling.
-  - Notes: supply M4-10 and M4-11. Reuse daily purchase history and
-    pre-match priors. Distinguish missing evidence from an empty plan.
-    Include relevant M3-1 tags and activation modes with recommendations.
-    The M3-1 change keeps `/api/items` unchanged.
+  - Notes: [Independent POST routes](ARCHITECTURE.md#hero-select-recommendations-m4-13)
+    supply M4-10 and M4-11. The plan reuses daily purchase history and
+    pre-match priors. Both routes include M3-1 tags and activation modes.
+    See [ADR-017](DECISIONS.md#adr-017-independent-hero-select-requests).
 - [ ] **M4-14** `ui`: Live match finder
   - Goal: choose an active match or enter a match ID to open the live view.
   - Done when: component tests cover both paths and an unavailable match.

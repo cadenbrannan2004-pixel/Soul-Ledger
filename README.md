@@ -59,8 +59,9 @@ From the repository root, start the service on localhost with
 .venv/bin/python -m uvicorn soulledger.service.app:app --host 127.0.0.1
 ```
 
-Open [the interactive docs](http://127.0.0.1:8000/docs) to try `GET /api/health`,
-`GET /api/heroes`, `GET /api/items` and `POST /api/matchup`. The [OpenAPI schema](http://127.0.0.1:8000/openapi.json)
+Open [the interactive docs](http://127.0.0.1:8000/docs) to try the health check,
+hero and item lists, matchup prediction, buy plan and community builds.
+The [OpenAPI schema](http://127.0.0.1:8000/openapi.json)
 describes the requests and responses. The lists include disabled heroes and legacy upgrades
 so you can look up their IDs from match data. Filter on `selectable` for a hero
 picker and `shopable` for purchases.
@@ -78,8 +79,8 @@ SOULLEDGER_REFRESH_ASSETS=1 .venv/bin/python -m uvicorn soulledger.service.app:a
 
 Check `/api/health` for `assets_loaded` and `model_loaded`. It returns HTTP 200
 with `status` set to `degraded` if either failed at startup. Without a usable
-catalog the lists and matchup return HTTP 503. Check the startup log, restore
-access and restart. The lists work without a model.
+catalog all routes except health return HTTP 503. Check the startup log, restore
+access and restart. Only matchup prediction needs the model.
 
 ### Predict a matchup
 
@@ -105,6 +106,32 @@ or invalid model returns 503. Back up any local retraining work, run
 `git restore --source=HEAD -- models/win_model.json models/win_model.metrics.json`
 and restart the service. The first prediction each UTC day may need the Deadlock
 API to fetch matchup and synergy data. If that fails, retry when the API recovers.
+
+### Get a buy plan or browse builds
+
+These recommendations are available through the local API. The app panels
+are still to come. Send the same draft as for a prediction to get optional
+counter purchases. For example, try Haze against several healers.
+
+```bash
+curl -sS http://127.0.0.1:8000/api/buy-plan \
+  -H 'Content-Type: application/json' \
+  -d '{"your_team":[13,67,79,64,19,72],"enemy_team":[63,66,4,18,6,11],"hero_id":13}'
+```
+
+You can browse Haze builds with just her ID. Add the six IDs in `enemy_team`
+to see which items in each build answer those opponents. The order stays the same.
+
+```bash
+curl -sS http://127.0.0.1:8000/api/builds \
+  -H 'Content-Type: application/json' -d '{"hero_id":13}'
+```
+
+Request either or both alongside the prediction. A plan with
+`status: no_special_purchases` means follow your usual build.
+`insufficient_evidence` means there is too little support for a recommendation.
+If the service returns 503 or the build status is `unavailable`, retry just
+that request. See [the response fields and failure cases](docs/ARCHITECTURE.md#hero-select-recommendations-m4-13).
 
 ## Bundled win model
 

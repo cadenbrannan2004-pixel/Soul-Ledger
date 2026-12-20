@@ -2,6 +2,7 @@
 
 from dataclasses import dataclass
 from enum import StrEnum
+from typing import Literal
 
 from soulledger.assets import GameAssets, ItemEffect, property_number
 
@@ -30,7 +31,7 @@ class Tag(StrEnum):
 @dataclass(frozen=True)
 class Reason:
     tag: Tag
-    mode: str
+    mode: Literal["innate", "passive", "active"]
     evidence: str
     is_override: bool = False
 

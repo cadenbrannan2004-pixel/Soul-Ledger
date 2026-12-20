@@ -603,3 +603,29 @@ treats 999 and 1,000 games differently and still admits one-player builds.
 The [measured top fives](BUILD_RANKING.md#how-we-chose-the-numbers) are stable, and a new
 build needs a few hundred players before it can rank well. Good niche builds can be
 missed. The score still reflects who plays a build and makes no claim that it causes wins.
+
+## ADR-017: Independent hero-select requests
+
+**Status:** Accepted
+**Date:** 2026-12-20
+
+### Context
+
+The build browser needs only a hero. The plan needs the draft and purchase
+history. Predictions need the model. Waiting for all three would tie the
+fastest result to the slowest upstream lookup.
+
+### Decision
+
+Keep `POST /api/matchup` unchanged. Add `POST /api/buy-plan` and
+`POST /api/builds` as separate requests. Let callers run them together and
+display or retry each result independently. Share the draft validation and
+daily priors. Give purchases and builds separate clients so they can run
+alongside prediction without sharing mutable client state.
+
+### Consequences
+
+The app tracks loading and errors per panel. A failed purchase query leaves
+predictions and builds available. A failed matchup table affects both prediction
+and the plan. All three need the hero catalog. See the
+[API contract](ARCHITECTURE.md#hero-select-recommendations-m4-13).

@@ -5,6 +5,7 @@ from collections import Counter
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 from math import sqrt
+from typing import Literal
 
 from soulledger.analytics import (
     KNOWN_MAJOR_PATCH,
@@ -17,7 +18,7 @@ from soulledger.analytics import (
 )
 from soulledger.api import DeadlockAPIClient, DeadlockAPIError
 from soulledger.assets import GameAssets, property_number
-from soulledger.recommender import Tag, item_reasons
+from soulledger.recommender import Reason, Tag, item_reasons
 from soulledger.traits import CONTROL, CONTROL_GAPS, hero_traits
 
 CAVEAT = (
@@ -103,6 +104,7 @@ class PathItem:
     item_id: int
     name: str
     available: bool
+    effects: tuple[Reason, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -169,6 +171,7 @@ class BuildRanking:
     builds: tuple[RankedBuild, ...]
     warnings: tuple[str, ...]
     summary: str
+    status: Literal["ready", "insufficient_evidence", "unavailable"]
     caveat: str = CAVEAT
 
 
@@ -235,7 +238,12 @@ def _path(build: Build, assets: GameAssets) -> tuple[PathSection, ...]:
         item = assets.items.by_id.get(item_id)
         if item is None:
             return PathItem(item_id, f"Unknown item {item_id}", False)
-        return PathItem(item_id, item.name, item.shopable)
+        effects = (
+            item_reasons(item_id, assets.item_effects.get(item_id, ()))
+            if item.shopable
+            else ()
+        )
+        return PathItem(item_id, item.name, item.shopable, effects)
 
     return tuple(
         PathSection(_section_name(s.name), s.optional, tuple(map(entry, s.item_ids)))
@@ -436,6 +444,7 @@ def rank_builds(
             (),
             tuple(warnings),
             f"No community build for {hero.name} has enough recorded games.",
+            "insufficient_evidence",
         )
     games = sum(r.matches for r in stats)
     average = sum(r.wins for r in stats) / games
@@ -524,4 +533,5 @@ def rank_builds(
         tuple(ranked),
         tuple(warnings),
         summary,
+        "ready" if ranked else "unavailable",
     )

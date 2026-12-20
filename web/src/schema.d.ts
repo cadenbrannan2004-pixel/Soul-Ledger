@@ -84,10 +84,116 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/buy-plan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Draft Plan
+         * @description Suggest situational purchases for a complete draft, independent of the model.
+         */
+        post: operations["getBuyPlan"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/builds": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Community Builds
+         * @description Rank community builds by record. Opponents only add fit notes.
+         */
+        post: operations["rankBuilds"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** AbilityStep */
+        AbilityStep: {
+            /** Ability Id */
+            ability_id: number;
+            /** Name */
+            name: string;
+            /** Unlock */
+            unlock: boolean;
+            /** Cost */
+            cost: number;
+        };
+        /** BuildRanking */
+        BuildRanking: {
+            /** Hero Id */
+            hero_id: number;
+            /** Average Win Rate */
+            average_win_rate: number | null;
+            /** Window Start */
+            window_start: number;
+            /** Major Patch */
+            major_patch: number;
+            /** Builds */
+            builds: components["schemas"]["RankedBuild"][];
+            /** Warnings */
+            warnings: string[];
+            /** Summary */
+            summary: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "ready" | "insufficient_evidence" | "unavailable";
+            /**
+             * Caveat
+             * @default A build's win rate partly reflects who plays it. It does not show that the build causes wins.
+             */
+            caveat: string;
+        };
+        /**
+         * BuildsRequest
+         * @description Choose a hero alone or add six opponents for fit notes.
+         */
+        BuildsRequest: {
+            /** Hero Id */
+            hero_id: number;
+            /** Enemy Team */
+            enemy_team?: number[] | null;
+        };
+        /** BuyPlan */
+        BuyPlan: {
+            /** Purchases */
+            purchases: components["schemas"]["Purchase"][];
+            /** Missing Traits */
+            missing_traits: number[];
+            /** Warnings */
+            warnings: string[];
+            /** Summary */
+            summary: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "ready" | "no_special_purchases" | "insufficient_evidence";
+            /** Skipped */
+            skipped: components["schemas"]["SkippedNeed"][];
+        };
         /** ErrorResponse */
         ErrorResponse: {
             /** Detail */
@@ -106,6 +212,34 @@ export interface components {
              * @enum {string}
              */
             favors: "your team" | "enemy team";
+        };
+        /**
+         * FitAnswer
+         * @description An item and the enemies it is known to work on.
+         */
+        FitAnswer: {
+            /** Item Id */
+            item_id: number;
+            /** Optional */
+            optional: boolean;
+            /** Enemy Ids */
+            enemy_ids: number[];
+        };
+        /**
+         * FitNote
+         * @description What one need asks of a build. Unanswered means unconfirmed, not impossible.
+         */
+        FitNote: {
+            /** Need */
+            need: string;
+            /** Enemy Ids */
+            enemy_ids: number[];
+            /** Answers */
+            answers: components["schemas"]["FitAnswer"][];
+            /** Unanswered */
+            unanswered: number[];
+            /** Text */
+            text: string;
         };
         /** HTTPValidationError */
         HTTPValidationError: {
@@ -192,6 +326,29 @@ export interface components {
             /** Warnings */
             warnings: components["schemas"]["PickWarning"][];
         };
+        /** PathItem */
+        PathItem: {
+            /** Item Id */
+            item_id: number;
+            /** Name */
+            name: string;
+            /** Available */
+            available: boolean;
+            /**
+             * Effects
+             * @default []
+             */
+            effects: components["schemas"]["Reason"][];
+        };
+        /** PathSection */
+        PathSection: {
+            /** Name */
+            name: string;
+            /** Optional */
+            optional: boolean;
+            /** Items */
+            items: components["schemas"]["PathItem"][];
+        };
         /** PickWarning */
         PickWarning: {
             /**
@@ -204,11 +361,107 @@ export interface components {
             /** Hero Name */
             hero_name: string;
         };
+        /** Purchase */
+        Purchase: {
+            item: components["schemas"]["Item"];
+            tag: components["schemas"]["Tag"];
+            /**
+             * Mode
+             * @enum {string}
+             */
+            mode: "innate" | "passive" | "active";
+            /** Timing */
+            timing: string;
+            /** Reason */
+            reason: string;
+            /** Enemy Ids */
+            enemy_ids: number[];
+            /** Components */
+            components: components["schemas"]["Item"][];
+            /** Buy Separately */
+            buy_separately: boolean;
+            /** Needs */
+            needs: string[];
+            /** Effects */
+            effects: components["schemas"]["Reason"][];
+        };
+        /** RankedBuild */
+        RankedBuild: {
+            /** Build Id */
+            build_id: number;
+            /** Name */
+            name: string;
+            /** Last Updated */
+            last_updated: number;
+            /** Wins */
+            wins: number;
+            /** Matches */
+            matches: number;
+            /** Players */
+            players: number;
+            /** Win Rate */
+            win_rate: number;
+            /** Pick Share */
+            pick_share: number;
+            /** Score */
+            score: number;
+            /** Proven */
+            proven: boolean;
+            /** Reason */
+            reason: string;
+            /** Outdated */
+            outdated: string[];
+            /** Ability Order */
+            ability_order: components["schemas"]["AbilityStep"][];
+            /** Item Path */
+            item_path: components["schemas"]["PathSection"][];
+            /** Copies */
+            copies: number[];
+            /** Fit */
+            fit: components["schemas"]["FitNote"][];
+        };
+        /** Reason */
+        Reason: {
+            tag: components["schemas"]["Tag"];
+            /**
+             * Mode
+             * @enum {string}
+             */
+            mode: "innate" | "passive" | "active";
+            /** Evidence */
+            evidence: string;
+            /**
+             * Is Override
+             * @default false
+             */
+            is_override: boolean;
+        };
+        /** SkippedNeed */
+        SkippedNeed: {
+            /** Need */
+            need: string;
+            /** Enemy Ids */
+            enemy_ids: number[];
+            /** Score */
+            score: number;
+            /** Threshold */
+            threshold: number;
+            /**
+             * Reason
+             * @enum {string}
+             */
+            reason: "below_threshold" | "no_supported_item" | "plan_full";
+        };
         /**
          * Slot
          * @enum {string}
          */
         Slot: "Weapon" | "Vitality" | "Spirit";
+        /**
+         * Tag
+         * @enum {string}
+         */
+        Tag: "Anti-tank" | "Movement slow" | "Reveal" | "Anti-heal" | "Silence or curse" | "Disarm" | "Mobility lock" | "Bullet defense" | "CC immunity" | "Ability defense" | "Enemy damage reduction" | "Anti-air" | "Spirit resist" | "Melee resist" | "Slow resist" | "Debuff resist" | "Cleanse" | "Barrier";
         /**
          * Threat
          * @description One enemy's ranking points, observed values and strongest positive signal.
@@ -387,6 +640,108 @@ export interface operations {
                 };
             };
             /** @description Assets, win model or matchup data unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    getBuyPlan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MatchupRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BuyPlan"];
+                };
+            };
+            /** @description Invalid hero or roster */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Required data unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    rankBuilds: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BuildsRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BuildRanking"];
+                };
+            };
+            /** @description Invalid hero or roster */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Required data unavailable */
             503: {
                 headers: {
                     [name: string]: unknown;
