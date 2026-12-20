@@ -10,7 +10,7 @@ matchup and purchase history. See [how ranking works](ARCHITECTURE.md#draft-buy-
 
 ## How often a draft calls for a counter
 
-We replayed both versions for all six Team0 buyers in the first 1,000 games ordered
+We replayed the original and current rules for all six Team0 buyers in the first 1,000 games ordered
 by DuckDB `hash(match_id)`. The 6,000 plans cover all 44 buyers. The first two
 columns count plans reaching each weighted threshold. The last two count plans
 that actually recommend a purchase for that need after item fit and the five-item
@@ -19,14 +19,14 @@ example, clears the buyer-specific purchase requirement for relatively few buyer
 
 | Need | Qualified before | Qualified now | Recommended before | Recommended now |
 |---|---:|---:|---:|---:|
-| Gun | 33.2% | 33.2% | 32.9% | 33.0% |
+| Gun | 33.2% | 33.2% | 32.9% | 33.1% |
 | Spirit | 39.3% | 39.3% | 39.3% | 39.2% |
 | Melee | 3.6% | 3.6% | 3.4% | 3.5% |
-| Healing | 39.2% | 39.2% | 37.0% | 37.7% |
+| Healing | 39.2% | 39.2% | 37.0% | 37.8% |
 | Control | 75.3% | 46.8% | 75.3% | 46.8% |
 | Tank | 39.8% | 39.8% | 38.0% | 38.0% |
-| Mobile | 69.8% | 38.1% | 67.7% | 36.7% |
-| Flight | 38.2% | 38.2% | 35.9% | 37.3% |
+| Mobile | 69.8% | 38.1% | 67.7% | 36.8% |
+| Flight | 38.2% | 38.2% | 35.9% | 13.7% |
 | Stealth | 22.0% | 22.0% | 3.9% | 4.4% |
 
 With the expanded control list and half votes for secondary effects, the old
@@ -37,29 +37,65 @@ needs three ordinary votes or two with a counter bonus or tied lead. Neither
 threshold was chosen using the winning purchases below.
 
 The original cap dropped 103 flight and 29 stealth answers. With the revised
-rules and raw weights it would drop 36 and 3. Dividing by each need's threshold
-reduced those counts to 18 and 1. Before price ordering, a lone flyer ranked
-first in 355 of 1,867 plans that included that flyer and at least one other
-purchase. It outranked a need shared by three or more enemies in 317 of the
-1,457 plans with both kinds of purchase. Both counts follow the plan's real order,
+rules and raw weights it would drop 14 and 3. Dividing by each need's threshold
+reduced those counts to 7 and 1. Before price ordering, a lone flyer ranked
+first in 131 of 521 plans that included that flyer and at least one other
+purchase. It outranked a need shared by three or more enemies in 109 of the
+408 plans with both kinds of purchase. Both counts follow the plan's real order,
 where item score and then ID settle equal needs. A lone flyer and two healers, for
-example, both score exactly 1. Counting only clear leads gives 334 and 303.
+example, both score exactly 1. Counting only clear leads gives 119 and 101.
 
-Of the revised plans, 81 were empty, 655 had one item, 1,784 had two, 1,942
-had three, 1,139 had four and 399 had five. All passed checks for price order,
-availability, unique purchases, component reuse and named targets. All 662
+Of the revised plans, 147 were empty, 924 had one item, 1,959 had two, 1,776
+had three, 938 had four and 256 had five. All passed checks for price order,
+availability, unique purchases, component reuse and named targets. All 663
 Unstoppable purchases had at least four eligible enemies. There were 195
 combined reasons and 389 purchases marked for separate payment.
 
 Two review changes moved the Control rate. Checking control against
 [the wiki](INTERACTIONS.md) raised it from 48.5% to 49.8%. Halving the votes of
 Victor and Viscous and always counting five full-control enemies brought it to
-46.8%. The score alone would qualify 44.9%. One draft with five such enemies still
-gets no control item because five other needs rank higher.
+46.8%. The score alone would qualify 44.9%. All 2,809 qualifying plans
+now have room for a control item.
 
 Toxic Bullets and Decay answer both tanks and healing. When another item already
 covers one of the two, they fill the other only if nothing else can. This answers
-healing in 41 plans that previously skipped it and never pairs them with Healbane.
+healing in 42 plans that would otherwise skip it and never pairs them with Healbane.
+
+### One flying enemy
+
+For every 100 matches where players bought their hero's most popular available
+item, they must have bought the flight item in at least 7 matches. We compare
+counts across the same 14 days, so the two items need not appear together.
+Across 44 heroes, the median Knockdown ratio was 2.9% and the top quarter
+started around 7% (75th percentile 6.97%). We fixed the cutoff at 7% for
+both items. Skip both when the most popular item has fewer than 300 matches.
+At 300, even the lowest qualifying count of 21 clears the API's 20-match floor.
+
+Here we changed only that rule. Exactly 337 of the 1,000 drafts had one enemy
+flyer, giving 2,022 plans. All 270 plans against two or more flyers and all
+3,708 against none stayed identical.
+
+| Suggested against one flyer | Before | Now |
+|---|---:|---:|
+| Knockdown | 1,868 (92.4%) | 432 (21.4%) |
+| Phantom Strike | 102 (5.0%) | 126 (6.2%) |
+| Either item | 1,970 (97.4%) | 558 (27.6%) |
+
+**Knockdown** qualifies for Bebop, Dynamo, Ivy, Kelvin, Nurse Harrow, Paige,
+Rem, Sinclair, Solomon, The Doorman and Viscous. **Phantom Strike** qualifies
+for Abrams, Mo & Krill, Silver and Viscous. Viscous gets Knockdown when both
+compete. Only Mo & Krill switched items, in 24 plans. Their Phantom Strike
+ratio was 9.7% and their Knockdown ratio was 4.4%.
+
+For example, Grey Talon was the only flyer in match 155752577. Rem still gets
+Knockdown. Mo & Krill get Phantom Strike. Haze, Drifter, Lash and Yamato get
+no flight item. Previously all six got Knockdown.
+
+In the separate December 18 games below, 6,188 of 103,044 winners facing
+one flyer bought Knockdown (6.0%). Among the eleven qualifying heroes that
+was 16.0%, versus 3.3% for the rest. For Phantom Strike the corresponding
+rates were 28.9% and 1.3%. These are observed purchases across all winners
+of each group, not targets for how often to recommend an item.
 
 ## How often winning players bought these items
 

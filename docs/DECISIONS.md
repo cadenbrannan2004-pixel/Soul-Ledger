@@ -552,14 +552,18 @@ and whether its text was read or only quoted by a search. Never contact the
 wiki from code or tests.
 
 Compare each need with its own threshold before applying the five-item
-limit. This gives a single flyer a chance to qualify alongside common
-threats. Require separate evidence that a particular effect works against
+limit. A single flyer warrants a purchase only when players of the buyer's
+hero use that particular item unusually often. Apply the same
+[purchase requirement](BUY_PLANS.md#one-flying-enemy) to each alternative.
+Two or more flyers keep the ordinary requirements.
+Require separate evidence that a particular effect works against
 each named target. Use an actual count for Unstoppable's four-enemy
 minimum so threat bonuses alone cannot justify the expense.
 
-Extend ADR-014 with anti-tank, movement slow and reveal. Owner-confirmed
-buyer protection resolves the wording of Heroic Aura and Celestial
-Blessing. Keep their required tooltip cues.
+Extend ADR-014 with anti-tank, movement slow and reveal. Heroic Aura grants
+bullet resist to nearby friendly units, including the buyer, as described
+by the wiki and live tooltip. The owner confirms Celestial Blessing cleanses
+the buyer too. Keep their required tooltip cues.
 Record Leech's mitigation of enemy anti-heal without a new tag because
 the draft planner cannot establish incoming anti-heal or a lifesteal build.
 

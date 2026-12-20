@@ -84,7 +84,7 @@ OVERRIDES = {
         "bullet resist to nearby friendly units",
         (Tag.BULLET_DEFENSE,),
         "passive",
-        "The owner confirms buyer protection but believes only the buyer benefits. The tooltip says nearby friendly units.",
+        "Grants bullet resist to nearby friendly units, including the buyer.",
     ),
     2319629810: Override(
         "Shadow Strike",

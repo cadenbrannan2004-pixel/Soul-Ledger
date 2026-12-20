@@ -76,7 +76,6 @@ Durations come from the live API.
 | Topic | Wiki | Other source | Current behavior |
 |---|---|---|---|
 | Vortex Web | The [Unstoppable page](https://deadlock.wiki/Unstoppable) lists a root and a movement slow | The [live tooltip](https://api.deadlock-api.com/v1/assets/items) says it applies Slowing Hex, which silences movement abilities | Tagged as a mobility lock and a slow |
-| Heroic Aura | Quoted: [bullet resist goes to nearby friendly units](https://deadlock.wiki/Heroic_Aura) | The owner believes only the buyer gets it. The live tooltip agrees with the wiki | Credits the buyer and makes no claim about allies |
 | Singularity and Indomitable | Does not trigger it | The live tooltips say the next stun is cleansed and that Singularity applies a stun | Follows the wiki |
 | Singularity, Itani Lo Sahn and Debuff Reducer | Not listed | The live tooltip says it shortens all negative effects | Follows the wiki |
 
@@ -85,10 +84,12 @@ Stalker, Lash and Knockdown, Baba and Slowing Hex, the mixed-damage heroes or Bi
 
 ## Quoted by a web search
 
-Each matches the current rule, so nothing changed.
+The [live tooltip](https://api.deadlock-api.com/v1/assets/items) agrees with the
+quoted Heroic Aura text. Its reason now includes nearby friendly units.
 
 | Rule | What the search quoted |
 |---|---|
+| Heroic Aura protects nearby friendly units, including the buyer | [Heroic Aura](https://deadlock.wiki/Heroic_Aura) grants bullet resist to nearby friendly units |
 | Slowing Hex blocks Wraith's Project Mind | Wraith's page says Slowing Hex disables it |
 | Slowing Hex blocks Lash's Grapple and the teleport in Pocket's Flying Cloak | [Vortex Web](https://deadlock.wiki/Vortex_Web) lists both, only the second activation for Pocket |
 | Slowing Hex blocks Sinclair's Spectral Assistant swap | [Slowing Hex](https://deadlock.wiki/Slowing_Hex) lists its second activation |

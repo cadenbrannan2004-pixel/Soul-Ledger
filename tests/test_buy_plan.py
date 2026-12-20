@@ -238,6 +238,55 @@ def test_air_and_stealth_require_specific_triggers(catalog):
     assert len(stealth.purchases) <= 5
 
 
+@pytest.mark.parametrize(
+    "reference,knockdown,phantom,expected",
+    [
+        (1000, 69, 69, None),  # Both pass their ordinary floors.
+        (1000, 70, 69, "Knockdown"),
+        (1000, 69, 70, "Phantom Strike"),
+        (299, 100, 100, None),  # Even high ratios need enough history.
+        (300, 21, 20, "Knockdown"),
+    ],
+)
+def test_one_flyer_requires_support_for_each_item(
+    catalog, reference, knockdown, phantom, expected
+):
+    assets, _ = catalog
+    counts = {
+        assets.items.by_name("Echo Shard").id: reference,
+        assets.items.by_name("Knockdown").id: knockdown,
+        assets.items.by_name("Phantom Strike").id: phantom,
+    }
+    history = PurchaseHistory(START - 1, {14: counts})
+    state = draft(14, [3, 8, 12, 19, 16, 84])
+    # A leading counter can score above two points but remains one flyer.
+    pair = (3, 14)
+    priors = replace(
+        EMPTY,
+        counters={pair: 0.56},
+        counter_matches={pair: 10000},
+        other_win_rates={pair: 0.5},
+        hero_win_rates={14: 0.5},
+    )
+    assert rank_threats(state, 14, priors)[0].counters_you
+    plan = buy_plan(state, 14, priors, assets, history)
+    assert [p.item.name for p in plan.purchases] == ([expected] if expected else [])
+
+
+@pytest.mark.parametrize("item,count", [("Knockdown", 20), ("Phantom Strike", 50)])
+def test_two_flyers_keep_ordinary_purchase_floors(catalog, item, count):
+    assets, _ = catalog
+    counts = {
+        assets.items.by_name("Echo Shard").id: 1000,
+        assets.items.by_name(item).id: count,
+    }
+    history = PurchaseHistory(START - 1, {14: counts})
+    state = draft(14, [3, 17, 12, 19, 16, 84])
+    (purchase,) = buy_plan(state, 14, EMPTY, assets, history).purchases
+    assert purchase.item.name == item
+    assert set(purchase.enemy_ids) == {3, 17}
+
+
 def test_overlapping_answers_and_upgrade_components_only_used_once(catalog):
     assets, _ = catalog
     state = draft(13, [63, 1, 4, 18, 6, 11])
@@ -500,7 +549,7 @@ def test_combined_reasons_name_both_target_groups(catalog, name, mechanism):
 
 def test_purchases_run_from_cheapest_to_dearest(catalog):
     assets, history = catalog
-    plan = buy_plan(draft(13, [11, 80, 6, 20, 10, 72]), 13, EMPTY, assets, history)
+    plan = buy_plan(draft(13, [11, 80, 6, 20, 78, 72]), 13, EMPTY, assets, history)
     # Bullet Resist Shredder answers the strongest need here, but Rebuttal is cheaper.
     assert [(p.item.name, p.item.cost) for p in plan.purchases] == [
         ("Rebuttal", 800),

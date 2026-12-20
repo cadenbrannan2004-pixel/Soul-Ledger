@@ -1029,9 +1029,8 @@ The [four ID-based overrides](ITEM_TAGS.md#overrides) also require
 the mechanic in the tooltip. Shadow Strike steals both resistances on
 a melee hit. Vortex Web applies Slowing Hex, which leaves stamina available.
 The owner confirms Celestial Blessing also cleanses the buyer. Heroic Aura's
-passive grants 17% bullet resistance to the buyer. The tooltip mentions
-nearby friendly units. The owner believes only the buyer gets it, so
-make no claim about allies. The owner and Leech's description agree that
+passive grants 17% bullet resistance to nearby friendly units, including
+the buyer. The owner and Leech's description agree that
 it mitigates enemy anti-heal. Its tooltip omits this and draft time cannot
 establish a lifesteal build facing anti-heal. Leave it untagged.
 
@@ -1147,6 +1146,11 @@ share of the summed total per hero, then round to whole percentages.
    14 complete UTC days in one cached query. Use matches with the item
    divided by the count for that hero's most purchased available item.
    Require 20 purchases and 1–8% of that reference depending on the trigger.
+   Against **one reviewed flyer**, each flight item must also reach 7%
+   of the reference and the reference must cover at least 300 matches.
+   Count distinct flyers before threat bonuses. With two or more, keep
+   the usual 1% for Knockdown and 5% for Phantom Strike.
+   See [how we chose 7%](BUY_PLANS.md#one-flying-enemy).
    This relative frequency describes observed use. It is neither a
    purchase probability nor a win estimate. Missing buyer evidence
    yields an explicit unavailable result. A change to the buyer's own kit

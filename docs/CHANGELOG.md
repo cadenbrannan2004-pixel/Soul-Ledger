@@ -79,6 +79,9 @@ Do not edit between the markers.
   control, and Silver, Billy and The Doorman gain the items that work on them.
   Five full-control enemies always earn control advice, and a patch to your own
   hero adds a warning instead of hiding the plan.
+  Against one flyer, require stronger purchase history for both Knockdown
+  and Phantom Strike. Heroic Aura's reason now covers nearby friendly
+  units, including the buyer.
   Recorded the owner’s item clarifications and independent build browsing
   decision. The endpoint and panel remain with M4-13 and M4-10.
 - M3-1: added fifteen buyer-facing counter tags from shop tooltips. The

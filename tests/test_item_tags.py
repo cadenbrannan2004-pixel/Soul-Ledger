@@ -142,6 +142,12 @@ def test_counter_direction_and_activation(rows, name, expected):
     assert {(r.tag, r.mode) for r in reasons} == set(expected.items())
 
 
+def test_heroic_aura_protects_nearby_friendly_units_including_the_buyer(rows):
+    row = next(row for row in rows if row["name"] == "Heroic Aura")
+    (reason,) = item_reasons(row["id"], item_effects(row))
+    assert "nearby friendly units, including the buyer" in reason.evidence
+
+
 def test_overrides_require_both_id_and_mechanic(rows):
     catalog = {row["id"]: row for row in rows}
     for key, override in OVERRIDES.items():

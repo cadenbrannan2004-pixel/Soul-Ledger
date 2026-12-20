@@ -191,7 +191,8 @@ Exit criteria: for any state, the engine returns ranked affordable items with re
   - Notes: [Full shop table](ITEM_TAGS.md) and [patch audit](ARCHITECTURE.md#reviewing-a-patch).
     [ADR-014](DECISIONS.md#adr-014-use-buyer-facing-counter-tags-from-item-tooltips)
     defines which effects qualify. The owner confirms Celestial Blessing
-    cleanses the buyer and Heroic Aura grants the buyer bullet resistance.
+    cleanses the buyer. Heroic Aura grants bullet resistance to nearby
+    friendly units, including the buyer.
     Leech mitigates anti-heal but has no actionable draft trigger.
 - [ ] **M3-2** `ml`: Next-item `+Win%` recommender
   - Goal: for each affordable candidate item, the modeled win probability change of adding it
@@ -205,7 +206,9 @@ Exit criteria: for any state, the engine returns ranked affordable items with re
   - Done when: a fixture roster returns a plan with reasons, under a test.
   - Notes: [Reviewed hero traits](HERO_TRAITS.md), [eleven real orders and
     purchase comparison](BUY_PLANS.md), [ranking](ARCHITECTURE.md#draft-buy-plan-m3-3).
-    Exclude tier 5, unavailable items and Fury Trance, which silences the
+    Against [one flyer](BUY_PLANS.md#one-flying-enemy), require stronger
+    purchase history for each flight item. Exclude tier 5, unavailable
+    items and Fury Trance, which silences the
     buyer and disables stamina usage and regeneration. Keep draft purchases
     independent of community builds. Reserve modeled `+Win%` for M3-2.
 - [ ] **M3-4** `ml`: Independent community build ranking

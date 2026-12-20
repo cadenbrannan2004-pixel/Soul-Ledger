@@ -294,8 +294,12 @@ ANSWERS = {
 SHARED_NEEDS = {"Healing", "Tank"}
 SHARED = {a.item_id for a in ANSWERS["Healing"]} & {a.item_id for a in ANSWERS["Tank"]}
 
-# One flyer or stealth hero has a distinct answer. Common damage types
-# require concentration before spending a slot.
+# One flyer can qualify, but only with strong buyer evidence for the item.
+# 7% is the upper quartile of Knockdown fit across the 44 reviewed heroes.
+# At 300 reference purchases that share clears the 20-purchase reporting floor.
+SINGLE_FLYER_FIT = 0.07
+SINGLE_FLYER_MIN_REFERENCE = 300
+
 THRESHOLDS = {
     "Gun": 2,
     "Spirit": 4,
@@ -428,6 +432,12 @@ def _candidates(
             purchases = counts.get(item.id, 0)
             fit = purchases / best
             if purchases < 20 or fit < option.fit_floor:
+                continue
+            if (
+                need == "Flight"
+                and len(needs[need]) == 1
+                and (best < SINGLE_FLYER_MIN_REFERENCE or fit < SINGLE_FLYER_FIT)
+            ):
                 continue
             strength = effect_strength(
                 assets.item_effects.get(option.item_id, ()), option
