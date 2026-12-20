@@ -232,7 +232,7 @@ REVIEWS = {
         ("Mobile",),
         30,
         (30, 64, 2),
-        "Djinn’s Mark mixes shot buildup and ability damage. Dust Devil moves him. Traveler lists ways to stop him.",
+        "Djinn’s Mark mixes shot buildup and ability damage. Dust Devil moves him and briefly lifts enemies. Traveler lists ways to stop him.",
     ),
     58: Review(
         "Vyper",
@@ -437,9 +437,15 @@ def evidence(kit: tuple[Ability, ...]) -> dict[str, str]:
                 )
             )
         ):
-            result["Stun"] = ability.name
+            # Half votes: Viscous stuns for 0.5s and Victor only after dying.
+            if 0 < property_number(stats.get("StunDuration")) < 0.75:
+                result["Brief stun"] = ability.name
+            elif "after taking lethal damage" in text:
+                result["Stun after death"] = ability.name
+            else:
+                result["Stun"] = ability.name
         # Require an outgoing disable, not a similarly named animation,
-        # a friendly tether, or the brief lift on a movement skill.
+        # a friendly tether, or the caster's own lift on a movement skill.
         for trait, stat, cue in (
             ("Lift", "LiftDuration", "lift an enemy hero"),
             ("Hex", "HexDuration", "hex"),
@@ -453,6 +459,9 @@ def evidence(kit: tuple[Ability, ...]) -> dict[str, str]:
             ("Movement lock", "DebuffDuration", "preventing movement abilities"),
             ("Hook", "RestrictionDuration", "reeling them in"),
             ("Grab", "StunDuration", "grab an enemy"),
+            # The wiki lists both as triggers (docs/INTERACTIONS.md).
+            ("Brief lift", "EnemyLiftDuration", "lifting them up in the air"),
+            ("Swap", "SwapTime", "swaps your position with the target enemy"),
         ):
             if property_number(stats.get(stat)) > 0 and cue in text:
                 result[trait] = ability.name

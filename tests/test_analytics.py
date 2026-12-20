@@ -205,6 +205,7 @@ def test_purchase_history_is_hero_specific_cached_and_pre_draft(recorded):
     "bad",
     [
         None,
+        [],  # Caching this would hide every plan for the day.
         [{"bucket": 1, "item_id": 2, "matches": False}],
         [{"bucket": 1, "item_id": 2, "matches": 30}] * 2,
     ],
@@ -218,3 +219,4 @@ def test_purchase_history_rejects_invalid_counts(tmp_path, bad):
     ) as client:
         with pytest.raises(ValueError):
             api.purchase_history(client, 1797485444)
+    assert not [p for p in tmp_path.rglob("*") if p.is_file()]

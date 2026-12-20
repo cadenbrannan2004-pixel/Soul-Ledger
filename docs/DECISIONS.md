@@ -543,6 +543,14 @@ Use a short list of reviewed uses with specific triggers. Return fewer
 items when evidence is weak. Preserve the normal build when no need
 stands out. Reserve modeled win changes for M3-2.
 
+Treat the [Deadlock Wiki](https://deadlock.wiki) as the authority on how
+abilities and items interact, at the owner's request. Later cards follow the
+same rule. Keep live API values for numbers. If the wiki contradicts the API
+or an earlier owner answer, keep the current behavior and list both sources in
+[Ability and item interactions](INTERACTIONS.md). Record the page, the date
+and whether its text was read or only quoted by a search. Never contact the
+wiki from code or tests.
+
 Compare each need with its own threshold before applying the five-item
 limit. This gives a single flyer a chance to qualify alongside common
 threats. Require separate evidence that a particular effect works against
@@ -551,8 +559,7 @@ minimum so threat bonuses alone cannot justify the expense.
 
 Extend ADR-014 with anti-tank, movement slow and reveal. Owner-confirmed
 buyer protection resolves the wording of Heroic Aura and Celestial
-Blessing. Keep their required tooltip cues. The owner also confirmed that
-Silver's Boot Kick triggers Reactive Barrier. Apply that to Silver alone.
+Blessing. Keep their required tooltip cues.
 Record Leech's mitigation of enemy anti-heal without a new tag because
 the draft planner cannot establish incoming anti-heal or a lifesteal build.
 

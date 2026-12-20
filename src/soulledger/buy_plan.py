@@ -1,6 +1,7 @@
 """Situational purchases for hero select, independent of community builds."""
 
 from dataclasses import dataclass
+from itertools import product
 from math import sqrt
 
 from soulledger.analytics import PurchaseHistory
@@ -215,15 +216,6 @@ ANSWERS = {
             0.05,
         ),
         Answer(
-            673001892,
-            Tag.ANTI_TANK,
-            "passive",
-            "ProcChance",
-            50,
-            "Pierce bullet resistance if {names} stack it",
-            0.05,
-        ),
-        Answer(
             2081037738,
             Tag.ANTI_TANK,
             "passive",
@@ -266,7 +258,7 @@ ANSWERS = {
             "active",
             "AbilityDuration",
             3,
-            "Block {names} before an escape",
+            "Block {names} by casting first",
         ),
         Answer(
             1102081447,
@@ -298,6 +290,10 @@ ANSWERS = {
     ),
 }
 
+# Toxic Bullets and Decay do both jobs with one purchase.
+SHARED_NEEDS = {"Healing", "Tank"}
+SHARED = {a.item_id for a in ANSWERS["Healing"]} & {a.item_id for a in ANSWERS["Tank"]}
+
 # One flyer or stealth hero has a distinct answer. Common damage types
 # require concentration before spending a slot.
 THRESHOLDS = {
@@ -328,8 +324,17 @@ LOCKABLE = {
     77: "Flawless Advance",
 }
 
-# Partial votes are upgrade-dependent, brief, or restrict movement only.
-SECONDARY_CONTROL = {"Upgraded silence", "Grab", "Hook", "Movement lock"}
+# Partial votes are upgrade-dependent, conditional, brief, or restrict movement only.
+SECONDARY_CONTROL = {
+    "Upgraded silence",
+    "Grab",
+    "Hook",
+    "Movement lock",
+    "Brief lift",
+    "Swap",
+    "Brief stun",
+    "Stun after death",
+}
 CONTROL = {
     "Stun",
     "Root",
@@ -345,36 +350,23 @@ CONTROL = {
     "Banish",
     "Disarm",
 } | SECONDARY_CONTROL
-# These are ability interactions, not synonyms for a stun. E.g. Chain Gang
-# triggers Reactive Barrier but its cast time cannot be shortened.
-CONTROL_EXCLUSIONS = {
-    Tag.DEBUFF_RESIST: {"Chain", "Time stop", "Banish", "Hook"},
-    Tag.BARRIER: {"Fear", "Disarm", "Movement lock"},
-    Tag.CC_IMMUNITY: set(),
+# Heroes whose control a protection misses. The trigger lists on these pages decide,
+# read December 19, 2026 and recorded in docs/INTERACTIONS.md:
+# https://deadlock.wiki/Debuff_Reducer, https://deadlock.wiki/Reactive_Barrier and
+# https://deadlock.wiki/Unstoppable. They list every other control hero.
+CONTROL_GAPS = {
+    # Dynamo's Singularity, Apollo's Itani Lo Sahn, and the pull of Bebop's
+    # Grapple Arm. The wiki shortens only that arm's slow and upgrade debuff.
+    Tag.DEBUFF_RESIST: {11, 15, 77},
+    # Nurse Harrow's Lurking Terrors.
+    Tag.BARRIER: {87},
 }
-# Debuff resistance doesn't shorten Singularity or Feed the Birds. Baba's
-# Brew silence is a separate valid trigger on the same hero.
-CONTROL_EXCEPTIONS = {
-    (Tag.DEBUFF_RESIST, 11): {"Stun"},
-    (Tag.DEBUFF_RESIST, 88): {"Hex"},
-    (Tag.BARRIER, 88): {"Hex"},
-}
-# Owner-confirmed: Silver's Boot Kick triggers Reactive Barrier, though the API
-# text omits its brief immobilize. Her Movement lock is Entangling Bola, which doesn't.
-CONTROL_ADDITIONS = {(Tag.BARRIER, 80): {"Boot Kick"}}
 
 
-def _answers(tag: Tag, hero_id: int, traits: frozenset[str]) -> bool:
+def _answers(tag: Tag, hero_id: int) -> bool:
     if tag == Tag.MOBILITY_LOCK:
         return hero_id in LOCKABLE
-    if tag in CONTROL_EXCLUSIONS:
-        return bool(
-            (CONTROL & traits)
-            - CONTROL_EXCLUSIONS[tag]
-            - CONTROL_EXCEPTIONS.get((tag, hero_id), set())
-            | CONTROL_ADDITIONS.get((tag, hero_id), set())
-        )
-    return True
+    return hero_id not in CONTROL_GAPS.get(tag, ())
 
 
 def effect_strength(effects: tuple[ItemEffect, ...], answer: Answer) -> float:
@@ -442,11 +434,7 @@ def _candidates(
             )
             if not strength:
                 continue
-            targets = [
-                t
-                for t in needs[need]
-                if _answers(option.tag, t.hero_id, reviewed[t.hero_id])
-            ]
+            targets = [t for t in needs[need] if _answers(option.tag, t.hero_id)]
             if not targets:
                 continue
             # A specific counter gets credit only for the enemies it can answer.
@@ -465,6 +453,7 @@ def _explain(
     option: Answer,
     targets: list[Threat],
     needs: dict[str, list[Threat]],
+    covered: set[str],
     reviewed: dict[int, frozenset[str]],
     assets: GameAssets,
     ranked: list[Threat],
@@ -474,7 +463,7 @@ def _explain(
 
     # Toxic Bullets and Decay share a trigger for two different effects.
     # Recheck both against the current catalog before claiming both.
-    if need in ("Healing", "Tank") and {"Healing", "Tank"} <= needs.keys():
+    if need in SHARED_NEEDS <= needs.keys() - covered:
         other = "Healing" if need == "Tank" else "Tank"
         partner = next((o for o in ANSWERS[other] if o.item_id == option.item_id), None)
         if partner and effect_strength(
@@ -495,7 +484,11 @@ def _explain(
     def label(t: Threat) -> str:
         if option.tag == Tag.MOBILITY_LOCK:
             return f"{name(t)}’s {LOCKABLE[t.hero_id]}"
-        if need == "Control" and "Upgraded silence" in reviewed[t.hero_id]:
+        control = CONTROL & reviewed[t.hero_id]
+        # Debuff resist shortens Paradox's upgraded silence but not the swap.
+        if option.tag == Tag.DEBUFF_RESIST:
+            control -= {"Swap"}
+        if need == "Control" and control == {"Upgraded silence"}:
             return f"{name(t)} (after upgrade)"
         return name(t)
 
@@ -538,11 +531,11 @@ def buy_plan(
         (n for key, n in counts.items() if _sold(assets.items.by_id.get(key))),
         default=0,
     )
-    buyer_known = hero_traits(assets, hero_id) is not None
-    if best < 20 or not buyer_known:
-        if not buyer_known:
-            missing.append(hero_id)
-            warnings.append(f"No reviewed traits for {name(hero_id)}.")
+    if hero_traits(assets, hero_id) is None:
+        warnings.append(
+            f"No current review for {name(hero_id)}. The plan relies on past purchases."
+        )
+    if best < 20:
         return BuyPlan(
             (),
             tuple(missing),
@@ -550,26 +543,32 @@ def buy_plan(
             f"Cannot verify item fit for {name(hero_id)}.",
         )
     votes = _votes(ranked, reviewed)
+    full_control = [
+        key for key, traits in reviewed.items() if CONTROL & traits - SECONDARY_CONTROL
+    ]
     weights = {
         k: w
         for k, group in votes.items()
         if (w := sum(group.values())) >= THRESHOLDS[k]
+        or (k == "Control" and len(full_control) >= 5)
     }
     needs = {k: [t for t in ranked if t.hero_id in votes[k]] for k in weights}
     candidates = _candidates(assets, counts, best, needs, weights, reviewed, votes)
     chosen = []
     covered = set()
     used_components = set()
-    for _, _, need, option, item, targets in sorted(
-        candidates, key=lambda c: (-c[0], -c[1], c[4].id)
-    ):
+    ranking = sorted(candidates, key=lambda c: (-c[0], -c[1], c[4].id))
+    for last_resort, choice in product((False, True), ranking):
+        _, _, need, option, item, targets = choice
         if need in covered:
             continue
-        targets, addresses, reason = _explain(
-            need, option, targets, needs, reviewed, assets, ranked
-        )
-        if addresses & covered:
+        # Beside Healbane, Decay pays for healing reduction twice. Use a shared
+        # item for one need only when nothing else answers it.
+        if item.id in SHARED and SHARED_NEEDS & covered and not last_resort:
             continue
+        targets, addresses, reason = _explain(
+            need, option, targets, needs, covered, reviewed, assets, ranked
+        )
         components = tuple(
             assets.items.by_id[k]
             for k in assets.components.get(item.id, ())

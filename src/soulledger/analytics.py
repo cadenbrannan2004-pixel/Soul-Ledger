@@ -299,7 +299,8 @@ def purchase_history(client: DeadlockAPIClient, cutoff: int) -> PurchaseHistory:
     filters = Filters(midnight - 14 * DAY, midnight - 1)
 
     def parse(rows: Any) -> PurchaseHistory:
-        if not isinstance(rows, list):
+        # An empty response would hide every plan for the day once cached.
+        if not isinstance(rows, list) or not rows:
             raise ValueError("Expected item stats by hero")
         counts: dict[int, dict[int, int]] = {}
         for row in rows:

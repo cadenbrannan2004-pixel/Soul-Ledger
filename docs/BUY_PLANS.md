@@ -22,37 +22,42 @@ example, clears the buyer-specific purchase requirement for relatively few buyer
 | Gun | 33.2% | 33.2% | 32.9% | 33.0% |
 | Spirit | 39.3% | 39.3% | 39.3% | 39.2% |
 | Melee | 3.6% | 3.6% | 3.4% | 3.5% |
-| Healing | 39.2% | 39.2% | 37.0% | 37.0% |
-| Control | 75.3% | 48.5% | 75.3% | 48.5% |
+| Healing | 39.2% | 39.2% | 37.0% | 37.7% |
+| Control | 75.3% | 46.8% | 75.3% | 46.8% |
 | Tank | 39.8% | 39.8% | 38.0% | 38.0% |
 | Mobile | 69.8% | 38.1% | 67.7% | 36.7% |
-| Flight | 38.2% | 38.2% | 35.9% | 37.2% |
+| Flight | 38.2% | 38.2% | 35.9% | 37.3% |
 | Stealth | 22.0% | 22.0% | 3.9% | 4.4% |
 
 With the expanded control list and half votes for secondary effects, the old
-threshold of 3 would qualify 5,923 of 6,000 plans. At 5.25, five full votes need
-a threat bonus. Three counters including the leader can qualify. Mobile at 2.6
+threshold of 3 would qualify 5,951 of 6,000 plans. At 5.25, three
+counters including the leader can qualify. Five enemies with full control votes
+always qualify, even without a threat bonus. Mobile at 2.6
 needs three ordinary votes or two with a counter bonus or tied lead. Neither
 threshold was chosen using the winning purchases below.
 
 The original cap dropped 103 flight and 29 stealth answers. With the revised
-rules and raw weights it would drop 37 and 3. Dividing by each need's threshold
-reduced those counts to 20 and 1. Before price ordering, a lone flyer ranked
-first in 355 of 1,865 plans that included that flyer and at least one other
-purchase. It outranked a need shared by three or more enemies in 285 of the
-1,447 plans with both kinds of purchase.
+rules and raw weights it would drop 36 and 3. Dividing by each need's threshold
+reduced those counts to 18 and 1. Before price ordering, a lone flyer ranked
+first in 355 of 1,867 plans that included that flyer and at least one other
+purchase. It outranked a need shared by three or more enemies in 317 of the
+1,457 plans with both kinds of purchase.
 
-Of the revised plans, 76 were empty, 658 had one item, 1,769 had two, 1,949
-had three, 1,129 had four and 419 had five. All passed checks for price order,
-availability, unique purchases, component reuse and named targets. All 682
+Of the revised plans, 81 were empty, 655 had one item, 1,784 had two, 1,942
+had three, 1,139 had four and 399 had five. All passed checks for price order,
+availability, unique purchases, component reuse and named targets. All 662
 Unstoppable purchases had at least four eligible enemies. There were 195
-combined reasons and 412 purchases marked for separate payment.
+combined reasons and 389 purchases marked for separate payment.
 
-These figures include the owner-confirmed rule that Silver's Boot Kick triggers
-Reactive Barrier. It changed 321 of the 1,170 plans facing Silver. In 51 of them
-Reactive Barrier replaced Debuff Reducer. The other 270 kept the same items in the
-same order and added Silver as a Reactive Barrier target, which changed the reason
-shown in 56. The examples and winner comparison below are unchanged.
+Two review changes moved the Control rate. Checking control against
+[the wiki](INTERACTIONS.md) raised it from 48.5% to 49.8%. Halving the votes of
+Victor and Viscous and always counting five full-control enemies brought it to
+46.8%. The score alone would qualify 44.9%. One draft with five such enemies still
+gets no control item because five other needs rank higher.
+
+Toxic Bullets and Decay answer both tanks and healing. When another item already
+covers one of the two, they fill the other only if nothing else can. This answers
+healing in 41 plans that previously skipped it and never pairs them with Healbane.
 
 ## How often winning players bought these items
 
@@ -69,26 +74,23 @@ measures a single item's purchase frequency among similar winners.
 | Draft | Buyer | Similar winners | Any listed buy | Other winners | Any listed buy |
 |---|---|---:|---:|---:|---:|
 | Healing | Haze | 845 | 44.9% | 12,200 | 41.6% |
-| Stun | Wraith | 1,062 | 35.7% | 3,911 | 37.5% |
-| Gun | Bebop | 670 | 81.5% | 10,613 | 81.0% |
+| Stun | Wraith | 1,062 | 32.2% | 3,911 | 34.0% |
+| Gun | Bebop | 670 | 82.8% | 10,613 | 82.6% |
 | Spirit | Venator | 6,515 | 66.4% | 3,502 | 60.7% |
 | Flight | Kelvin | 146 | 16.4% | 2,154 | 10.4% |
 | Stealth | Abrams | 1,806 | 91.1% | 7,626 | 90.3% |
-| Tank | Infernus | 293 | 85.3% | 8,783 | 83.5% |
+| Tank | Infernus | 293 | 83.3% | 8,783 | 80.2% |
 | Mobile | Mina | 2,147 | 52.2% | 5,966 | 51.3% |
 | Control | Lash | 7,919 | 96.7% | 3,782 | 97.0% |
-| Melee | McGinnis | 47 | 85.1% | 4,152 | 69.2% |
+| Melee | McGinnis | 47 | 87.2% | 4,152 | 71.3% |
 
-Across the ten nonempty examples, 16,367 of 21,450 similar winning player games
-(76.3%) had a match. In the other groups it was 41,312 of 62,689
-(65.9%). The previous plans matched 75.6% and 67.4%, respectively. Giving each
-example equal weight yields 65.5% and 62.2%, previously 66.1% and 62.8%.
-The pooled gap grew while the equal-weight gap stayed about the same. Stun and
-Control match slightly less often against similar teams than against others.
+Giving each example equal weight, 65.3% of similar winners bought a listed item and
+61.9% of other winners did. Stun and Control match slightly less often against similar
+teams than against others. Don't pool the rows. The two sides contain different mixes
+of heroes, which creates most of any pooled gap.
 
-A game can contribute several different players. Larger groups and
-longer plans influence the pooled rate. Core purchases such as Tankbuster on Lash
-can match regardless of the opponents. Small groups, particularly melee and flight,
+A game can contribute several different players. Longer plans match more easily.
+Core purchases such as Tankbuster on Lash can match regardless of the opponents. Small groups, particularly melee and flight,
 are noisy. This checks plausibility only. It does not measure an effect on wins,
 exact order, or whether a player bought an item because of the opponents.
 
@@ -114,7 +116,6 @@ Team 1 includes Paige, Abrams, Holliday, Victor, Yamato, Seven.
 
 | Timing | Buy | Slot | Tier | Souls | Mode | Reason | Bought |
 |---|---|---|---:|---:|---|---|---:|
-| Early fights, build from Grit | Reactive Barrier | Vitality | 2 | 1,600 | passive | Gain a barrier against control from Paige or Abrams. | 5.5% |
 | Midgame | Toxic Bullets | Weapon | 3 | 3,200 | passive | Stack bullet hits for max-health damage on Abrams and reduced healing on Victor. | 32.2% |
 
 ### Gun · Bebop · match 155645199
@@ -126,7 +127,7 @@ Team 1 includes Mo & Krill, Wraith, Haze, Venator, The Doorman, Rat King.
 | Timing | Buy | Slot | Tier | Souls | Mode | Reason | Bought |
 |---|---|---|---:|---:|---|---|---:|
 | Early fights | Stalker | Weapon | 2 | 1,600 | passive | Track Haze through walls only after a close-range weapon hit. | 30.1% |
-| Early fights, build from Grit | Reactive Barrier | Vitality | 2 | 1,600 | passive | Gain a barrier against control from Haze or Wraith. | 4.2% |
+| Early fights | Debuff Reducer | Vitality | 2 | 1,600 | passive | Shorten debuffs from Haze or Wraith. | 11.5% |
 | Midgame | Bullet Resilience | Vitality | 3 | 3,200 | innate | Resist sustained gunfire from Haze or Wraith. | 12.4% |
 | Midgame, build from Mystic Burst | Tankbuster | Spirit | 3 | 3,200 | passive | Land a heavy ability hit on Rat King or Mo & Krill for health-based damage. | 49.1% |
 
@@ -161,7 +162,7 @@ Team 1 includes Shiv, Ivy, Haze, Silver, Lash, Paradox.
 | Timing | Buy | Slot | Tier | Souls | Mode | Reason | Bought |
 |---|---|---|---:|---:|---|---|---:|
 | Early fights | Bullet Resist Shredder | Spirit | 2 | 1,600 | passive | Use spirit hits to lower bullet resist on Shiv or Silver. | 68.5% |
-| Early fights | Slowing Hex | Spirit | 2 | 1,600 | active | Block Shiv’s Slice and Dice or Lash’s Grapple before an escape. | 6.3% |
+| Early fights | Slowing Hex | Spirit | 2 | 1,600 | active | Block Shiv’s Slice and Dice or Lash’s Grapple by casting first. | 6.3% |
 | Early fights | Stalker | Weapon | 2 | 1,600 | passive | Track Haze through walls only after a close-range weapon hit. | 75.2% |
 | Midgame | Bullet Resilience | Vitality | 3 | 3,200 | innate | Resist sustained gunfire from Silver or Haze. | 16.3% |
 | Late fights | Phantom Strike | Vitality | 4 | 6,400 | active | Dive onto Ivy to pull them down. | 42.4% |
@@ -174,7 +175,6 @@ Team 1 includes Warden, Rat King, Viscous, Abrams, Mina, Solomon.
 
 | Timing | Buy | Slot | Tier | Souls | Mode | Reason | Bought |
 |---|---|---|---:|---:|---|---|---:|
-| Early fights, build from Grit | Reactive Barrier | Vitality | 2 | 1,600 | passive | Gain a barrier against control from Viscous or Solomon. | 6.1% |
 | Midgame | Toxic Bullets | Weapon | 3 | 3,200 | passive | Stack bullet hits for max-health damage on Viscous and reduced healing on Abrams. | 83.3% |
 
 ### Mobile · Mina · match 155625650
@@ -185,7 +185,7 @@ Team 1 includes Lash, Seven, Baba, Infernus, Sinclair, Shiv.
 
 | Timing | Buy | Slot | Tier | Souls | Mode | Reason | Bought |
 |---|---|---|---:|---:|---|---|---:|
-| Early fights | Slowing Hex | Spirit | 2 | 1,600 | active | Block Sinclair’s Spectral Assistant swap or Shiv’s Slice and Dice before an escape. | 3.5% |
+| Early fights | Slowing Hex | Spirit | 2 | 1,600 | active | Block Sinclair’s Spectral Assistant swap or Shiv’s Slice and Dice by casting first. | 3.5% |
 | Early fights, build from Grit | Spirit Shielding | Vitality | 2 | 1,600 | passive | Gain a barrier after a spirit burst from Sinclair or Shiv. | 21.7% |
 | Early fights, buy separately at full price | Reactive Barrier | Vitality | 2 | 1,600 | passive | Gain a barrier against control from Sinclair or Infernus. | 33.6% |
 
@@ -213,7 +213,7 @@ Team 1 includes Infernus, Wraith, Abrams, Billy, Nurse Harrow, Pocket.
 | Lane | Rebuttal | Vitality | 1 | 800 | innate | Reduce melee damage from Abrams or Billy. | 6.4% |
 | Early fights | Healbane | Vitality | 2 | 1,600 | passive | Hit Abrams or Nurse Harrow with spirit damage to reduce healing received. | 51.1% |
 | Early fights | Mystic Slow | Spirit | 2 | 1,600 | passive | Land spirit damage to slow Infernus or Wraith. | 63.8% |
-| Early fights, build from Grit | Reactive Barrier | Vitality | 2 | 1,600 | passive | Gain a barrier against control from Abrams or Billy. | 17.0% |
+| Early fights | Debuff Reducer | Vitality | 2 | 1,600 | passive | Shorten debuffs from Abrams or Billy. | 6.4% |
 
 ### Mixed · Paradox · match 155636511
 

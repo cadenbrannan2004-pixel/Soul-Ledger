@@ -6,7 +6,7 @@ B/A/M shows median percentages from bullet, ability and melee sources, with play
 Ability sources can deal weapon damage. Shares are separate medians and omit other sources.
 See [sampling and limitations](ARCHITECTURE.md#draft-buy-plan-m3-3).
 
-Banish 1, Chain 1, Disarm 1, Fear 1, Flight 4, Grab 1, Gun 7, Healing 10, Hex 2, Hook 1, Lift 1, Melee 2, Mixed 14, Mobile 14, Movement lock 1, Petrify 1, Root 5, Silence 5, Sleep 2, Spirit 21, Stealth 1, Stun 13, Tank 8, Tether 1, Time stop 1, Upgraded silence 3.
+Banish 1, Brief lift 1, Brief stun 1, Chain 1, Disarm 1, Fear 1, Flight 4, Grab 1, Gun 7, Healing 10, Hex 2, Hook 1, Lift 1, Melee 2, Mixed 14, Mobile 14, Movement lock 1, Petrify 1, Root 5, Silence 5, Sleep 2, Spirit 21, Stealth 1, Stun 11, Stun after death 1, Swap 1, Tank 8, Tether 1, Time stop 1, Upgraded silence 3.
 
 | Hero | Rule evidence | Judgment | B/A/M | Why |
 |---|---|---|---|---|
@@ -31,11 +31,11 @@ Banish 1, Chain 1, Disarm 1, Fear 1, Flight 4, Grab 1, Gun 7, Healing 10, Hex 2,
 | Lash | Stun (Death Slam) | Spirit, Mobile | 11/81/3 (27) | Grapple resets aerial movement for Ground Strike. Flog healing needs targets. Brief dives differ from hovering. |
 | McGinnis | Healing (Medicinal Specter) | Spirit | 17/81/1 (21) | Mini Turret and Heavy Barrage support a caster default despite possible gun builds. |
 | Mina | Silence (Nox Nostra) | Spirit, Mobile | 12/85/1 (28) | Love Bites adds spirit bursts. Sanguine Retreat provides a brief recast escape. |
-| Mirage | — | Mixed, Mobile | 30/64/2 (30) | Djinn’s Mark mixes shot buildup and ability damage. Dust Devil moves him. Traveler lists ways to stop him. |
+| Mirage | Brief lift (Dust Devil) | Mixed, Mobile | 30/64/2 (30) | Djinn’s Mark mixes shot buildup and ability damage. Dust Devil moves him and briefly lifts enemies. Traveler lists ways to stop him. |
 | Mo & Krill | Disarm (Sand Blast), Healing (Scorn), Stun (Combo) | Spirit, Tank | 12/80/3 (24) | Scorn and Combo pair sustain with ability damage. Burrow adds armor and Combo can permanently grow health. |
 | Nurse Harrow | Fear (Lurking Terrors), Healing (Healing Needles) | Mixed | 28/68/2 (31) | Healing Needles and Wretched Vapors support allies. Leech Therapy adds spirit damage. |
 | Paige | Root (Captivating Read), Stun (Rallying Charge) | Mixed | 17/77/2 (26) | Bookwyrm deals spirit damage but Plot Armor and Rallying Charge support allies. The long-range heal is conditional. |
-| Paradox | Upgraded silence (Time Wall) | Mixed | 30/67/1 (25) | Kinetic Carbine scales with weapon damage but deals spirit damage. Swap is displacement. |
+| Paradox | Swap (Paradoxical Swap), Upgraded silence (Time Wall) | Mixed | 30/67/1 (25) | Kinetic Carbine scales with weapon damage but deals spirit damage. Swap is displacement. |
 | Pocket | — | Spirit, Mobile | 14/80/3 (24) | Barrage and Affliction pressure groups. Flying Cloak enables teleporting. |
 | Rat King | — | Gun, Tank | 80/13/4 (28) | Scrap Grenade deals bullet damage. Royal Pestments scales with max health and deflects shots. |
 | Rem | Healing (Tag Along), Sleep (Naptime) | Mixed | 15/78/3 (23) | Tag Along and Lil Helpers focus on support. Naptime causes sleep. |
@@ -46,10 +46,10 @@ Banish 1, Chain 1, Disarm 1, Fear 1, Flight 4, Grab 1, Gun 7, Healing 10, Hex 2,
 | Solomon | Root (Rook Battery) | Spirit | 8/89/1 (25) | Setup Bishop and Rook Battery deal spirit damage. Develop Queen has a stun property but lacks base text. |
 | The Doorman | Banish (Hotel Guest) | Spirit | 17/76/5 (25) | Call Bell and Luggage Cart supply spirit damage. Doorway is shared terrain. |
 | Venator | Root (Hex-Lined Snap Trap) | Gun | 68/4/8 (29) | Gutshot and Ira Domini deal weapon damage. The final stake also deals pure damage. |
-| Victor | Healing (Jumpstart), Stun (Shocking Reanimation) | Spirit, Tank | 14/81/4 (24) | Aura of Suffering and Pain Battery deal spirit damage. Reanimation gives him another health pool. |
+| Victor | Healing (Jumpstart), Stun after death (Shocking Reanimation) | Spirit, Tank | 14/81/4 (24) | Aura of Suffering and Pain Battery deal spirit damage. Reanimation gives him another health pool. |
 | Vindicta | Flight (Flight), Tether (Stake) | Mixed | 40/55/1 (21) | Flight boosts shots with spirit damage. Assassinate and sustained fire both matter. |
 | Violet | Silence (Abstract Landscape), Stun (Still Life) | Spirit | 19/78/1 (21) | Flow State and Still Life deal spirit damage. Abstract Landscape punishes leaving. |
-| Viscous | Stun (Goo Ball) | Mixed, Tank | 12/67/18 (21) | Puddle Punch deals melee damage. Goo Ball grants both resists. The Cube protects a single target briefly. |
+| Viscous | Brief stun (Goo Ball) | Mixed, Tank | 12/67/18 (21) | Puddle Punch deals melee damage. Goo Ball grants both resists. The Cube protects a single target briefly. |
 | Vyper | Petrify (Petrifying Bola) | Gun, Mobile | 53/46/1 (31) | Slither extends slides while shooting. Slows can hinder pursuit even if ability locks miss slides. |
 | Warden | Healing (Last Stand), Root (Binding Word) | Mixed, Tank | 46/47/3 (27) | Willpower and Last Stand supply protection and sustain alongside weapon fire. |
 | Wraith | Lift (Telekinesis) | Gun, Mobile | 42/57/1 (24) | Full Auto and weapon hits fuel Card Trick. Project Mind is a direct escape. |

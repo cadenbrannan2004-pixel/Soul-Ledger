@@ -1136,9 +1136,11 @@ share of the summed total per hero, then round to whole percentages.
    relevant enemy adds 1, plus 0.6 for “Counters you” and 0.45 for a
    positive top score above the lowest score. Tied leaders share the
    bonus. Count a hero once per need. Halve the contribution for control
-   limited to an upgraded silence, grab, hook or movement lock. Require
+   limited to an upgraded silence, grab, hook, swap, brief lift or stun, movement
+   lock, or a stun only after death. Require
    1 point for flight or stealth, 2 for healing, tanks, gun or melee,
-   2.6 for mobility, 4 for spirit and 5.25 for control. The
+   2.6 for mobility, 4 for spirit and 5.25 for control. Five enemies with
+   full control votes always qualify for control. The
    [draft sample](BUY_PLANS.md#how-often-a-draft-calls-for-a-counter)
    shows how often each threshold is met.
 2. Load normal `/v1/analytics/item-stats?bucket=hero` for the preceding
@@ -1146,9 +1148,11 @@ share of the summed total per hero, then round to whole percentages.
    divided by the count for that hero's most purchased available item.
    Require 20 purchases and 1–8% of that reference depending on the trigger.
    This relative frequency describes observed use. It is neither a
-   purchase probability nor a win estimate. Missing buyer evidence or an
-   unreviewed buyer yields an explicit unavailable result. On fetch failure,
-   callers can pass `None` to keep other outputs available.
+   purchase probability nor a win estimate. Missing buyer evidence
+   yields an explicit unavailable result. A change to the buyer's own kit
+   only adds a warning. An empty response raises an error and is never
+   cached. On fetch failure, callers can pass `None` to keep other outputs
+   available.
 3. Review each supported use by ID, tag, mode and a signed minimum effect
    in the same tooltip block. Cap the effect-to-minimum ratio at 1.4.
    For example, Spirit Resilience clears 25% with its 30% innate bonus.
@@ -1161,7 +1165,8 @@ share of the summed total per hero, then round to whole percentages.
 4. Sort needs by weighted score divided by threshold, then by item
    score and ID. Keep one answer each, up to five. When Toxic Bullets
    or Decay covers both tank and healing, verify both effects, name a
-   target for each and keep the union of enemy IDs. Exclude unsold,
+   target for each and keep the union of enemy IDs. If another item already covers
+   one of the two, use them for the other only when nothing else fits. Exclude unsold,
    disabled, zero-cost and tier 5 items. Order by full shop price,
    preserving priority on ties. Show timing, mode, component names and
    up to two leading targets. Two upgrades may coexist. For example,
@@ -1172,17 +1177,12 @@ share of the summed total per hero, then round to whole percentages.
 
 ### Ability interactions
 
-Check the API evidence against the affected abilities listed for
-[Debuff Reducer](https://deadlock.wiki/Debuff_Reducer),
-[Reactive Barrier](https://deadlock.wiki/Reactive_Barrier) and
-[Unstoppable](https://deadlock.wiki/Unstoppable). All three answer Wraith's
-lift, Sinclair's hex and Vyper's petrification. Billy's Chain Gang triggers
-the barrier and can be blocked with immunity. Debuff resistance does not
-shorten its tether. The owner confirmed that Silver's Boot Kick triggers the
-barrier, which its API text doesn't show. Her movement lock from Entangling
-Bola doesn't, so the rule names Silver only. Keep exceptions in `buy_plan.py`
-and recheck them after kit changes. An upgrade-dependent silence is labeled
-in the reason.
+The Deadlock Wiki decides which abilities each protection works on.
+[Ability and item interactions](INTERACTIONS.md) records the pages, the check
+date, the conflicts and the rules still unconfirmed. `CONTROL_GAPS` in
+`buy_plan.py` holds the exceptions: Debuff Reducer misses Dynamo, Apollo and
+Bebop, and Reactive Barrier misses Nurse Harrow. Recheck them after kit
+changes. A reason says when control only starts with an upgrade.
 
 Only name a reviewed cast in `LOCKABLE` for [Slowing Hex](https://deadlock.wiki/Slowing_Hex).
 Vyper's slide remains usable. Baba can lose her charged jump while her stance
