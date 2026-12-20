@@ -10,7 +10,13 @@ import pytest
 from soulledger.analytics import PurchaseHistory, purchase_history
 from soulledger.api import DeadlockAPIClient
 from soulledger.assets import Hero, load_assets
-from soulledger.buy_plan import ANSWERS, THRESHOLDS, buy_plan, effect_strength
+from soulledger.buy_plan import (
+    ANSWERS,
+    THRESHOLDS,
+    _answers,
+    buy_plan,
+    effect_strength,
+)
 from soulledger.features import Priors
 from soulledger.recommender import Tag
 from soulledger.service.matchup import MatchupRequest
@@ -298,6 +304,25 @@ def test_control_uses_supported_effects_only(catalog, name, expected):
     assert not any(
         assets.heroes.by_id[i].name in purchase.reason for i in set(enemies) - expected
     )
+
+
+@pytest.mark.parametrize("name", ["Reactive Barrier", "Debuff Reducer", "Unstoppable"])
+def test_every_control_item_answers_silver(catalog, name):
+    assets, _ = catalog
+    plan = buy_plan(
+        draft(10, [7, 58, 60, 72, 11, 80]),
+        10,
+        EMPTY,
+        assets,
+        history_for(assets, 10, name),
+    )
+    assert 80 in plan.purchases[0].enemy_ids
+
+
+def test_only_silvers_boot_kick_adds_a_reactive_barrier_trigger():
+    lock = frozenset({"Movement lock"})
+    assert _answers(Tag.BARRIER, 80, lock)
+    assert not any(_answers(Tag.BARRIER, i, lock) for i in range(1, 200) if i != 80)
 
 
 def test_unstoppable_needs_four_actual_control_heroes_even_with_large_score(catalog):

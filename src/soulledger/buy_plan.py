@@ -359,6 +359,9 @@ CONTROL_EXCEPTIONS = {
     (Tag.DEBUFF_RESIST, 88): {"Hex"},
     (Tag.BARRIER, 88): {"Hex"},
 }
+# Owner-confirmed: Silver's Boot Kick triggers Reactive Barrier, though the API
+# text omits its brief immobilize. Her Movement lock is Entangling Bola, which doesn't.
+CONTROL_ADDITIONS = {(Tag.BARRIER, 80): {"Boot Kick"}}
 
 
 def _answers(tag: Tag, hero_id: int, traits: frozenset[str]) -> bool:
@@ -369,6 +372,7 @@ def _answers(tag: Tag, hero_id: int, traits: frozenset[str]) -> bool:
             (CONTROL & traits)
             - CONTROL_EXCLUSIONS[tag]
             - CONTROL_EXCEPTIONS.get((tag, hero_id), set())
+            | CONTROL_ADDITIONS.get((tag, hero_id), set())
         )
     return True
 

@@ -74,7 +74,8 @@ Do not edit between the markers.
   Expanded control coverage, tuned mobility and control frequency and
   checked each named target against its counter. The audit now flags
   broken plan entries and skips unselectable heroes. Shadow Strike's
-  three effects share the passive trigger.
+  three effects share the passive trigger. Reactive Barrier now answers
+  Silver because the owner confirmed that Boot Kick triggers it.
   Recorded the owner’s item clarifications and independent build browsing
   decision. The endpoint and panel remain with M4-13 and M4-10.
 - M3-1: added fifteen buyer-facing counter tags from shop tooltips. The

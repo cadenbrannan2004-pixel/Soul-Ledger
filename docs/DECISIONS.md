@@ -551,9 +551,10 @@ minimum so threat bonuses alone cannot justify the expense.
 
 Extend ADR-014 with anti-tank, movement slow and reveal. Owner-confirmed
 buyer protection resolves the wording of Heroic Aura and Celestial
-Blessing. Keep their required tooltip cues. Record Leech's mitigation
-of enemy anti-heal without a new tag because the draft planner cannot
-establish incoming anti-heal or a lifesteal build.
+Blessing. Keep their required tooltip cues. The owner also confirmed that
+Silver's Boot Kick triggers Reactive Barrier. Apply that to Silver alone.
+Record Leech's mitigation of enemy anti-heal without a new tag because
+the draft planner cannot establish incoming anti-heal or a lifesteal build.
 
 ### Consequences
 

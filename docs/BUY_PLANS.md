@@ -46,7 +46,13 @@ Of the revised plans, 76 were empty, 658 had one item, 1,769 had two, 1,949
 had three, 1,129 had four and 419 had five. All passed checks for price order,
 availability, unique purchases, component reuse and named targets. All 682
 Unstoppable purchases had at least four eligible enemies. There were 195
-combined reasons and 410 purchases marked for separate payment.
+combined reasons and 412 purchases marked for separate payment.
+
+These figures include the owner-confirmed rule that Silver's Boot Kick triggers
+Reactive Barrier. It changed 321 of the 1,170 plans facing Silver. In 51 of them
+Reactive Barrier replaced Debuff Reducer. The other 270 kept the same items in the
+same order and added Silver as a Reactive Barrier target, which changed the reason
+shown in 56. The examples and winner comparison below are unchanged.
 
 ## How often winning players bought these items
 

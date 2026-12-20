@@ -1178,8 +1178,11 @@ Check the API evidence against the affected abilities listed for
 [Unstoppable](https://deadlock.wiki/Unstoppable). All three answer Wraith's
 lift, Sinclair's hex and Vyper's petrification. Billy's Chain Gang triggers
 the barrier and can be blocked with immunity. Debuff resistance does not
-shorten its tether. Keep exceptions in `buy_plan.py` and recheck them
-after kit changes. An upgrade-dependent silence is labeled in the reason.
+shorten its tether. The owner confirmed that Silver's Boot Kick triggers the
+barrier, which its API text doesn't show. Her movement lock from Entangling
+Bola doesn't, so the rule names Silver only. Keep exceptions in `buy_plan.py`
+and recheck them after kit changes. An upgrade-dependent silence is labeled
+in the reason.
 
 Only name a reviewed cast in `LOCKABLE` for [Slowing Hex](https://deadlock.wiki/Slowing_Hex).
 Vyper's slide remains usable. Baba can lose her charged jump while her stance
