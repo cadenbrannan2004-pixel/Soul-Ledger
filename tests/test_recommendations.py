@@ -594,3 +594,38 @@ def test_an_earlier_saved_ranking_window_says_how_old_it_is(
     assert older["warnings"] == [
         "Using saved ranking data. The oldest saved response is 1 day old."
     ]
+
+
+def test_a_plan_stops_waiting_for_a_stalled_purchase_download(upstream, monkeypatch):
+    release = Event()
+    load = service.purchase_history
+
+    def stalled(client, cutoff):
+        # Trickled headers: no body chunk ever arrives to check the time.
+        assert release.wait(10)
+        return load(client, cutoff)
+
+    monkeypatch.setattr(service, "purchase_history", stalled)
+    monkeypatch.setattr(service, "PURCHASE_TIMEOUT_S", 0.2)
+    with TestClient(service.app) as client:
+        try:
+            began = monotonic()
+            assert client.post("/api/buy-plan", json=DRAFT).status_code == 503
+            assert monotonic() - began < 2
+        finally:
+            release.set()
+        assert client.post("/api/buy-plan", json=DRAFT).json()["purchases"]
+
+
+def test_startup_allows_a_slow_link_for_the_large_asset_download(upstream, monkeypatch):
+    limits = []
+    load = service.load_assets
+
+    def recorded(client, **options):
+        limits.append(client._timeout)
+        return load(client, **options)
+
+    monkeypatch.setattr(service, "load_assets", recorded)
+    with TestClient(service.app) as client:
+        assert client.get("/api/health").json()["assets_loaded"]
+    assert limits == [30]

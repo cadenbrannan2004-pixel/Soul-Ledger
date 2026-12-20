@@ -266,9 +266,13 @@ def test_build_numbers_are_whole_and_consistent(tmp_path, players, steps, mods):
         )
     )
     with DeadlockAPIClient(cache_dir=tmp_path, transport=transport) as client:
-        with pytest.raises(ValueError):
-            api.hero_build_stats(client, [1])
-            api.builds(client, build_id=18824)
+        if players > stats["matches"]:
+            with pytest.raises(ValueError, match="player count"):
+                api.hero_build_stats(client, [1])
+        else:
+            assert api.hero_build_stats(client, [1])
+            with pytest.raises(ValueError):
+                api.builds(client, build_id=18824)
 
 
 def test_saved_windows_reach_back_exactly_two_weeks():

@@ -654,3 +654,20 @@ def test_explicit_dates_never_borrow_an_earlier_saved_window(client, assets, dat
 def test_each_ranking_reports_only_its_own_saved_data(client, assets):
     client.oldest_fallback_s = 7200.0  # Left over from an earlier ranking.
     assert not any("saved" in w for w in rank(client, assets).warnings)
+
+
+def test_time_running_out_after_the_last_build_still_flags_patch_notes(
+    client, assets, monkeypatch
+):
+    notes = build_ranking.latest_major_patch
+
+    def out_of_time(*args):
+        client.cancelled = True  # Every build has loaded by now.
+        return notes(*args)
+
+    monkeypatch.setattr(build_ranking, "latest_major_patch", out_of_time)
+    ranking = rank(client, assets)
+    assert len(ranking.builds) == 5
+    assert ranking.warnings == (
+        "Patch notes are unavailable. A newer major patch may exist.",
+    )

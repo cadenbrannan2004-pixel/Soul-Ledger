@@ -48,7 +48,9 @@ Do not edit between the markers.
   on it. Builds stop calling upstream once nobody waits for them, so quick
   hero switching cannot starve the next ranking. Purchase history falls back
   only to yesterday's window, and never across the last major patch.
-  Running out of time no longer reports a patch notes outage.
+  Running out of time no longer reports a patch notes outage, unless every
+  build loaded first. A plan stops waiting for purchase history after eleven
+  seconds, and a first start on a slow link has 30 seconds for game assets.
 - Plans and build fit notes keep [reviewed traits](ARCHITECTURE.md#hero-evidence)
   after numeric balance edits when the same abilities still support them.
   Both panels receive named warnings for opponents and the selected hero.

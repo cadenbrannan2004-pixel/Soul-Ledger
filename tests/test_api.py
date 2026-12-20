@@ -1,3 +1,4 @@
+import gzip
 import json
 import threading
 import time
@@ -7,6 +8,7 @@ from email.utils import format_datetime
 import httpx
 import pytest
 
+from soulledger import api
 from soulledger.api import (
     DeadlineExceeded,
     DeadlockAPIClient,
@@ -447,3 +449,29 @@ def test_cancelling_drops_the_reply_in_flight_and_refuses_new_requests(tmp_path)
         assert time.monotonic() - began < 1
         with pytest.raises(DeadlineExceeded):
             client.get_json("/v1/fast", ttl_s=0)
+
+
+def test_compressed_replies_are_decoded_once(tmp_path):
+    reply = httpx.Response(
+        200, content=gzip.compress(b"[1, 2]"), headers={"content-encoding": "gzip"}
+    )
+    transport = httpx.MockTransport(lambda request: reply)
+    with DeadlockAPIClient(cache_dir=tmp_path, transport=transport) as client:
+        assert client.get_json("/v1/zipped", ttl_s=0) == [1, 2]
+
+
+def test_time_limits_include_their_exact_end(tmp_path, monkeypatch):
+    monkeypatch.setattr(api, "monotonic", lambda: 100.0)
+    transport = httpx.MockTransport(lambda request: httpx.Response(200, json=[1]))
+    with DeadlockAPIClient(
+        cache_dir=tmp_path, transport=transport, timeout=0, max_retries=0
+    ) as client:
+        with pytest.raises(DeadlockAPIError, match="too long"):
+            client.get_json("/v1/now", ttl_s=0)
+    with DeadlockAPIClient(
+        cache_dir=tmp_path, transport=transport, deadline=100.0
+    ) as client:
+        with pytest.raises(DeadlineExceeded):
+            client.get_json("/v1/now", ttl_s=0)
+        client.deadline = 100.001
+        assert client.get_json("/v1/now", ttl_s=0) == [1]

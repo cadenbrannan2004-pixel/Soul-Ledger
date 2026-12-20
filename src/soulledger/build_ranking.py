@@ -480,6 +480,7 @@ def rank_builds(
 
     chosen: list[tuple[HeroBuildStats, Build, list[int]]] = []
     failures = 0
+    cut_short = False
     # A build costs one lookup, so stop well short of a hero's full list.
     for row in stats[: limit * 4]:
         if len(chosen) == limit:
@@ -489,6 +490,7 @@ def rank_builds(
             failures = 0
         except DeadlineExceeded:
             warnings.append("Build lookups took too long, so the list is cut short.")
+            cut_short = True
             break
         except ValueError:
             found, failures = [], 0
@@ -512,12 +514,13 @@ def rank_builds(
     # Spend the request budget on actual builds before optional patch notes.
     try:
         major_patch = latest_major_patch(client)
-    except DeadlineExceeded:
-        # The cut-short warning already explains this. The notes are fine.
+    except (DeadlockAPIError, OSError, ValueError) as exc:
         major_patch = KNOWN_MAJOR_PATCH
-    except (DeadlockAPIError, OSError, ValueError):
-        major_patch = KNOWN_MAJOR_PATCH
-        warnings.append("Patch notes are unavailable. A newer major patch may exist.")
+        # The cut-short warning already says time ran out.
+        if not (cut_short and isinstance(exc, DeadlineExceeded)):
+            warnings.append(
+                "Patch notes are unavailable. A newer major patch may exist."
+            )
     if window_start < major_patch:
         warnings.append(
             f"Includes games played before the major patch on {_day(major_patch)}."

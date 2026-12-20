@@ -36,6 +36,8 @@ logger = logging.getLogger(__name__)
 BUILD_LOOKUP_BUDGET_S = 9
 BUILD_RESPONSE_TIMEOUT_S = 14
 PURCHASE_TIMEOUT_S = 10
+# The item catalog is about 500 KB compressed, so allow a slow first start.
+ASSET_TIMEOUT_S = 30
 
 
 @dataclass(frozen=True)
@@ -100,13 +102,14 @@ async def lifespan(app: FastAPI):
                 return pending
 
         try:
-            assets = load_assets(
-                client,
-                ttl_s=24 * 60 * 60,
-                force_refresh=config.env("REFRESH_ASSETS", "") == "1",
-                stale_if_error=True,
-                require_catalog=True,
-            )
+            with DeadlockAPIClient(timeout=ASSET_TIMEOUT_S, max_retries=0) as startup:
+                assets = load_assets(
+                    startup,
+                    ttl_s=24 * 60 * 60,
+                    force_refresh=config.env("REFRESH_ASSETS", "") == "1",
+                    stale_if_error=True,
+                    require_catalog=True,
+                )
         except (DeadlockAPIError, OSError, ValueError) as exc:
             logger.warning("Could not load game assets: %s", exc)
             assets = None
@@ -225,7 +228,8 @@ def draft_plan(body: MatchupRequest, request: Request) -> BuyPlan:
                 request.state.client, start, assets, require_data=True
             )
         # Never block predictions while waiting for the purchase table.
-        purchases = history.result()
+        # The download limits its body, not trickled headers, so bound this too.
+        purchases = history.result(timeout=PURCHASE_TIMEOUT_S + 1)
     except (DeadlockAPIError, OSError, ValueError) as exc:
         logger.warning("Could not load buy plan data: %s", exc)
         raise HTTPException(503, "Buy plan data unavailable. Try again later.") from exc
@@ -266,8 +270,11 @@ async def community_builds(body: BuildsRequest, request: Request) -> BuildRankin
             timeout=BUILD_RESPONSE_TIMEOUT_S,
             return_when=asyncio.FIRST_COMPLETED,
         )
+        if gone in done and work not in done:
+            logger.info("Player left before community builds loaded")
+            raise HTTPException(503, "Community builds cancelled.")
         if work not in done:
-            raise TimeoutError("Player left" if gone in done else "Took too long")
+            raise TimeoutError("Community builds took too long")
         return work.result()
     except (DeadlockAPIError, OSError, ValueError) as exc:
         logger.warning("Could not load community builds: %s", exc)
