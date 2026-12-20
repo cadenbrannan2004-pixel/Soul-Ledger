@@ -156,12 +156,21 @@ and live responses on 2026-12-17. Trimmed recordings are in `tests/fixtures/`.
   to 31 days. Stats describe the build selected at match start, even if the player
   switched later. Join on `hero_id` and the in-game `hero_build_id`.
 - **Build catalog.** `builds` takes singular `hero_id` or `build_id` and pages with
-  `start` and `limit`. It requests latest versions by weekly favorites. Both weekly and
-  total favorites can be null. Author is an account ID. Catalog timestamps refer to
-  build edits or publication, so match filters do not apply. Ability order preserves
-  repeated IDs in `ability_order.currency_changes`. The item path preserves ordered
+  `start` and `limit`. A build ID is unique only within its hero, so pass both. It requests latest versions by weekly favorites. Both weekly and
+  total favorites can be null. The author's account ID is not kept. Catalog timestamps refer to
+  build edits or publication, so match filters do not apply. `ability_order` keeps
+  each event as an `AbilityEvent`: currency 2 unlocks an ability and currency 1 spends
+  1, 2 or 5 points on it. Some builds carry leftover steps after a full order, which
+  the [ranking](#community-build-ranking-m3-4) drops. The item path preserves ordered
   `mod_categories`, including optional groups. Their `mods[].ability_id` values are
   item IDs. These are recommendations, not a record of actual purchases.
+- **Major patches.** `latest_major_patch` combines `/v1/patches/big-days` with Steam
+  posts in `/v2/patches` that list at least 100 changes. The curated list stops at
+  September 29, 2026. It misses October 30 (260 changes) and November 26 (279,
+  titled "Minor Update"). No other post in the feed lists more than 36. Forum posts are
+  skipped because they only link to Steam and their dates move with edits. The feed
+  holds ten Steam posts, so raise `KNOWN_MAJOR_PATCH` before a big one scrolls off.
+  The patch audit says when one is due. An empty feed counts as an outage.
 
 ## Live API and SSE findings (M1-2)
 
@@ -1050,7 +1059,8 @@ healing and damage bonuses remain outside this vocabulary.
 ### Reviewing a patch
 
 Run `.venv/bin/python scripts/audit_item_tags.py` to fetch shop and
-hero evidence without touching the service cache. It reports added, removed
+hero evidence without touching the service cache. It warns when a major patch is
+newer than `KNOWN_MAJOR_PATCH`, using the cached patch feed. It reports added, removed
 and changed IDs, including value and tooltip changes that leave the tags
 unchanged. Missing optional properties or tooltip sections leave less
 evidence to tag. The audit and generated table warn when an override's
@@ -1184,7 +1194,7 @@ share of the summed total per hero, then round to whole percentages.
 The Deadlock Wiki decides which abilities each protection works on.
 [Ability and item interactions](INTERACTIONS.md) records the pages, the check
 date, the conflicts and the rules still unconfirmed. `CONTROL_GAPS` in
-`buy_plan.py` holds the exceptions: Debuff Reducer misses Dynamo, Apollo and
+`traits.py` holds the exceptions: Debuff Reducer misses Dynamo, Apollo and
 Bebop, and Reactive Barrier misses Nurse Harrow. Recheck them after kit
 changes. A reason says "after upgrade" when an enemy's only control is a silence
 that needs one. The Doorman gets no such label for Debuff Reducer. The stuns it
@@ -1199,6 +1209,55 @@ Stalker tracks Haze only after a close-range weapon hit.
 [ADR-015](DECISIONS.md#adr-015-keep-draft-counters-separate-from-standalone-build-ranking)
 keeps build browsing independent. Rank builds by win rate and popularity
 by default and show enemy fit separately.
+
+## Community build ranking (M3-4)
+
+`build_ranking.rank_builds(client, hero_id, assets)` returns up to five builds. It
+never imports `buy_plan.py`. The [ranking page](BUILD_RANKING.md) explains the formula
+in plain words, with real top fives and the stability check.
+
+1. Load `hero_build_stats` for the hero over the last 14 days, or the caller's
+   `Filters`. The API drops builds with fewer than 20 games. Pool the rest for the
+   hero's average. For 43 of 44 heroes that is within 0.8 points of the average over
+   all their games. Baba is 1.2 points higher.
+2. Order by `score`, then Build ID. Stats count the build selected at match start and
+   pool all of its versions.
+3. Look up each build by hero and Build ID until five distinct ones are found, with at
+   most 20 lookups. Do not start from the catalog's weekly favorites: most rows are
+   null, and Haze's favorites were last updated months ago. The most played Haze build
+   was outside the first 20,000 results. Skip a build that fails to load or comes
+   back with another ID, with a warning. Stop after two failed requests in a row,
+   because each is already retried, and keep the builds found so far.
+   Count proven builds among those shown. If none of them are proven, check
+   the highest score in the original stats to distinguish missing build details
+   from a lack of positive scores.
+4. Fold copies: at least 80% shared items (intersection over union) and the same
+   ability maxed first. Copies ranked below the last shown build are not searched for.
+5. Return Build ID, name, last update, record, pick share, score, ability steps and
+   item sections in the author's order. Ability steps end with the first full run and
+   leave out [other heroes' abilities](BUILD_RANKING.md#ability-orders), also before
+   the copy check. Default section codes such as `#Citadel_HeroBuilds_EarlyGame`
+   become "Early Game". Items absent from the shop stay in place with
+   `available=False`.
+6. Flag builds last updated before the major patch or holding unavailable items.
+   Warn when the window includes games from before the patch, when patch notes cannot
+   be fetched and when a build cannot be read. The flags never change the order.
+
+Pass `enemies` for optional [fit notes](BUILD_RANKING.md#enemy-fit-notes), one per need.
+Each lists its items with the enemies they work on, and any enemies left `unanswered`.
+An item counts once per need across its modes, tags and sections, and is marked
+`optional` when no required section holds it. Unanswered means no
+confirmed answer. It does not mean the build has none. Unreviewed enemies get a
+warning. Fit is computed after the order is final.
+
+`traits.py` holds the control facts shared with the buy plan. `CONTROL_GAPS` lists the
+heroes whose control a protection misses, from the wiki's
+[trigger lists](INTERACTIONS.md#control). Barriers count only if control triggers them.
+Indomitable differs from Reactive Barrier: it reacts to Nurse Harrow's fear, but not to
+Singularity or Itani Lo Sahn. Every movement lock sold in normal games also slows, so
+mobility needs no second rule. A test checks this against the recorded shop.
+
+A cold ranking takes about three seconds and a cached one a fraction of that.
 
 ## Local API (M4-1, M4-2)
 
@@ -1297,7 +1356,7 @@ the last known state.
 | `ingest.py` | Implemented (M1-4) | Saves and describes the manifest and incrementally loads recent `match_player` rows into DuckDB. |
 | `assets.py` | Implemented (M1-3) | Typed hero, item and build tag lookups over the REST client cache. |
 | `api.py` | Implemented (M1-1) | `DeadlockAPIClient`: one `httpx` client for the REST API. `get_json()` caches responses on disk in `CACHE_DIR` (key: base URL, path and the sorted query, including any query string written into the path, never the API key; per-call `ttl_s`, where `None` never expires and `<= 0` skips the cache; JSON `null` is cached too), retries transport errors, 429 and 5xx (honouring `Retry-After`, else exponential backoff, capped by `max_backoff_s`), paces calls with `min_interval_s`, and raises `DeadlockAPIError` / `RateLimitError`. `stream()` opens uncached streaming GETs such as the live SSE query, with no read timeout by default so idle SSE connections stay open. The API key is sent only in the `X-API-KEY` header. Game assets and analytics share this client. |
-| `analytics.py` | Implemented (M1-6) | Cached hero counters, synergy, experimental item WPA, community builds and build statistics. |
+| `analytics.py` | Implemented (M1-6) | Cached hero counters, synergy, experimental item WPA, community builds, build statistics and major patch dates. |
 | `dataset.py` | Implemented (M2-2, M2-8) | Whole-match sampling, minute snapshots, chronological splits and labeled Parquet export. |
 | `features.py` | Implemented (M2-1, M2-8) | Team0 snapshot features with pre-match priors, economy, sample ages, items and objectives. |
 | `baseline.py` | Implemented (M2-3) | Draft-only logistic regression baseline at `t = 0`, its metrics and a JSON model loader. |
@@ -1306,8 +1365,9 @@ the last known state.
 | `threats.py` | Implemented (M2-6) | Six enemies ranked for one hero, with score components, counter tags and reasons. |
 | `spikes.py` | Implemented (M2-7) | Item completions and soul lead crossings for the top threat and tagged counters. |
 | `recommender.py` | Implemented (M3-1) | Item reason tags. |
-| `traits.py` | Implemented (M3-3) | Reviewed hero kits and evidence. |
+| `traits.py` | Implemented (M3-3) | Reviewed hero kits, evidence and which protections work on each control effect. |
 | `buy_plan.py` | Implemented (M3-3) | Hero-select counter purchases and named reasons. |
+| `build_ranking.py` | Implemented (M3-4) | Community builds ranked by their own record, with optional enemy fit. |
 | `service/app.py` | Implemented (M4-1, M4-2) | Local FastAPI service for health, heroes, items and matchups. |
 | `service/matchup.py` | Implemented (M4-2) | Draft validation, calibrated factors and ranked threats for the selected hero. |
 | `service/live.py` | Stub (M4) | Live adapter: polls active matches, reads the SSE stream, keeps the match state current. |

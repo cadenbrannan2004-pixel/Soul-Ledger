@@ -575,3 +575,31 @@ items are reviewed. Expose unknowns by name. Keep the build browser
 available if purchase history or opponent information is missing.
 See [ranking details](ARCHITECTURE.md#draft-buy-plan-m3-3) and
 [the purchase comparison](BUY_PLANS.md).
+
+## ADR-016: Rank community builds by a cautious win rate
+
+**Status:** Accepted
+**Date:** 2026-12-19
+
+### Context
+
+[ADR-015](#adr-015-keep-draft-counters-separate-from-standalone-build-ranking) asks for
+a standalone ranking by win rate and popularity. Raw win rate puts tiny lucky records
+first. Popularity alone lists well-known builds that barely beat the hero's average.
+One devoted player can also give a build hundreds of games.
+
+### Decision
+
+Score each build by how far its win rate beats the hero's average, shrunk by 200 average
+players and lowered by two standard errors. Count players rather than games as evidence.
+Popularity adds certainty and gets no bonus of its own. Flag out-of-date builds without
+moving them, since their record already reflects games on the current patch.
+
+A weighted mix of win rate and popularity needs an arbitrary weight. A minimum game count
+treats 999 and 1,000 games differently and still admits one-player builds.
+
+### Consequences
+
+The [measured top fives](BUILD_RANKING.md#how-we-chose-the-numbers) are stable, and a new
+build needs a few hundred players before it can rank well. Good niche builds can be
+missed. The score still reflects who plays a build and makes no claim that it causes wins.

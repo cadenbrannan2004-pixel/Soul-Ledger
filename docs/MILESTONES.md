@@ -211,17 +211,19 @@ Exit criteria: for any state, the engine returns ranked affordable items with re
     items and Fury Trance, which silences the
     buyer and disables stamina usage and regeneration. Keep draft purchases
     independent of community builds. Reserve modeled `+Win%` for M3-2.
-- [ ] **M3-4** `ml`: Independent community build ranking
+- [x] **M3-4** `ml`: Independent community build ranking
   - Goal: rank builds from `/v1/builds` and `/v1/analytics/hero-build-stats`
     on their own merit by default, using win rate and popularity. Return the
     in-game Build ID, ability order and item path. Show fit against the enemy
     and its rationale as an extra when a roster is available.
   - Done when: recorded builds rank without a buy plan or opponents, Build IDs
     pass through, and optional fit leaves the default order intact.
-  - Notes: `Build.ability_order` mixes unlock and point-spend events. Keep
-    `(ability_id, currency_type)` pairs to distinguish them.
-    Join build item IDs to M3-1 reasons. Allow legacy IDs with no current
-    shop entry and avoid counting the same item tag twice.
+  - Notes: [Formula, top fives for ten heroes and stability](BUILD_RANKING.md),
+    [steps and data quirks](ARCHITECTURE.md#community-build-ranking-m3-4),
+    [ADR-016](DECISIONS.md#adr-016-rank-community-builds-by-a-cautious-win-rate).
+    Unlock and point-spend events stay separate and end with the first full
+    order. Legacy items stay visible
+    and an item counts once per tag.
 
 ## Milestone 4: Section 1 MVP — Live In-Game Companion Web App
 
@@ -358,6 +360,9 @@ builds, with the delay labeled.
     Default to merit (win rate and popularity). Show copyable in-game Build ID,
     ability order and item path. Enemy fit and rationale are optional extras.
   - Done when: a component test renders a standalone ranking and optional fit.
+  - Notes: show the M3-4 caveat, the proven mark, sample size and out-of-date
+    flags with each build. Mark unavailable items in the path. Keep the fit
+    wording: no confirmed answer does not mean the build has none.
 - [ ] **M4-12** `feature`: End-to-end live companion check
   - Goal: one command runs service and web app; a documented manual test in a real game for
     both modes.

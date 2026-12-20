@@ -101,9 +101,14 @@ def test_build_popularity_order_and_item_groups(recorded):
         "sort_direction": "desc",
     }
     assert first.hero_build_id == 18824 and first.hero_id == 1
-    assert first.author_account_id == 394955797
     assert first.num_favorites is None and first.num_weekly_favorites == 2824
-    assert first.ability_order == (1593133799, 1593133799, 491391007)
+    assert first.last_updated > 0
+    assert [e.ability_id for e in first.ability_order] == [
+        1593133799,
+        1593133799,
+        491391007,
+    ]
+    assert first.ability_order[0] == api.AbilityEvent(1593133799, True, 1)
     assert first.item_path[0] == api.ItemGroup(
         "Early Game 500 Souls", False, (668299740, 558396679)
     )
@@ -132,6 +137,10 @@ def test_optional_build_fields(tmp_path):
         (build,) = api.builds(client, build_id=18824)
     assert build.ability_order == ()
     assert build.item_path[0].item_ids == ()
+    del row["hero_build"]["hero_id"]
+    with DeadlockAPIClient(cache_dir=tmp_path / "bad", transport=transport) as client:
+        with pytest.raises(ValueError, match="community build"):
+            api.builds(client, build_id=18824)
 
 
 def test_wpa_and_purchase_filter(recorded):
@@ -199,6 +208,16 @@ def test_purchase_history_is_hero_specific_cached_and_pre_draft(recorded):
     }
     assert api.purchase_history(client, 1797486000) == stats
     assert len(requests) == 1
+
+
+def test_build_stats_reject_more_wins_than_games(tmp_path):
+    row = dict(hero_id=1, hero_build_id=2, wins=31, losses=0, matches=30, players=9)
+    with DeadlockAPIClient(
+        cache_dir=tmp_path,
+        transport=httpx.MockTransport(lambda _: httpx.Response(200, json=[row])),
+    ) as client:
+        with pytest.raises(ValueError, match="match counts"):
+            api.hero_build_stats(client, [1])
 
 
 @pytest.mark.parametrize(

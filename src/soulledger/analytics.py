@@ -1,8 +1,10 @@
-"""Cached matchup, purchase and community build data from the Deadlock API."""
+"""Cached matchup, purchase, patch and community build data from the Deadlock API."""
 
+import re
 import time
 from collections.abc import Iterable
 from dataclasses import dataclass, fields
+from datetime import datetime
 from typing import Any, Literal, TypeVar
 
 from soulledger.api import DEFAULT_TTL_S, DeadlockAPIClient, DeadlockAPIError
@@ -82,15 +84,26 @@ class ItemGroup:
 
 
 @dataclass(frozen=True)
+class AbilityEvent:
+    """Unlock an ability, or spend points on it. Upgrades cost 1, 2 then 5 points."""
+
+    ability_id: int
+    unlock: bool
+    cost: int
+
+
+@dataclass(frozen=True)
 class Build:
+    """A build ID is only unique within its hero."""
+
     hero_build_id: int
     hero_id: int
     name: str
-    author_account_id: int
     version: int
+    last_updated: int
     num_favorites: int | None
     num_weekly_favorites: int | None
-    ability_order: tuple[int, ...]
+    ability_order: tuple[AbilityEvent, ...]
     item_path: tuple[ItemGroup, ...]
 
 
@@ -116,13 +129,14 @@ def _stats(
             result = [model(**{name: row[name] for name in names}) for row in rows]
         except (TypeError, KeyError) as exc:
             raise ValueError(f"Invalid row for {endpoint}") from exc
-        if model in (HeroCounterStats, HeroSynergyStats):
+        if model is not ItemWpaStats:
+            played = "matches" if model is HeroBuildStats else "matches_played"
             for row in result:
                 if any(type(getattr(row, name)) is not int for name in names) or not (
-                    0 <= row.wins <= row.matches_played
+                    0 <= row.wins <= getattr(row, played)
                 ):
-                    raise ValueError(f"Invalid pair stats for {endpoint}")
-            if require_data and not any(row.matches_played for row in result):
+                    raise ValueError(f"Invalid match counts for {endpoint}")
+            if require_data and not any(getattr(row, played) for row in result):
                 raise ValueError(f"No matches for {endpoint}")
         return result
 
@@ -233,6 +247,12 @@ def hero_build_stats(
     )
 
 
+def _count(value: Any) -> int:
+    if type(value) is not int or value < 0:
+        raise ValueError(f"Expected a whole number, got {value!r}")
+    return value
+
+
 def _build(row: dict[str, Any]) -> Build:
     hero = row["hero_build"]
     details = hero["details"]
@@ -241,12 +261,18 @@ def _build(row: dict[str, Any]) -> Build:
         hero_build_id=hero["hero_build_id"],
         hero_id=hero["hero_id"],
         name=hero["name"],
-        author_account_id=hero["author_account_id"],
         version=hero["version"],
+        last_updated=_count(hero["last_updated_timestamp"]),
         num_favorites=row.get("num_favorites"),
         num_weekly_favorites=row.get("num_weekly_favorites"),
         ability_order=tuple(
-            change["ability_id"] for change in order.get("currency_changes") or []
+            AbilityEvent(
+                change["ability_id"],
+                # Currency 2 unlocks an ability and currency 1 upgrades it.
+                unlock=change["currency_type"] == 2,
+                cost=-change["delta"],
+            )
+            for change in order.get("currency_changes") or []
         ),
         item_path=tuple(
             ItemGroup(
@@ -268,8 +294,15 @@ def builds(
     limit: int = 100,
     ttl_s: float | None = DEFAULT_TTL_S,
 ) -> list[Build]:
-    """Latest build versions, ranked by weekly favorites."""
-    rows = client.get_json(
+    """Latest build versions, ranked by weekly favorites. Pair build_id with hero_id."""
+
+    def parse(rows: Any) -> list[Build]:
+        try:
+            return [_build(row) for row in rows]
+        except (AttributeError, KeyError, TypeError) as exc:
+            raise ValueError("Invalid community build") from exc
+
+    return client.get_json(
         "/v1/builds",
         params={
             "hero_id": hero_id,
@@ -281,8 +314,49 @@ def builds(
             "sort_direction": "desc",
         },
         ttl_s=ttl_s,
+        parse=parse,
     )
-    return [_build(row) for row in rows]
+
+
+# November 26, 2026. The feed holds ten Steam posts, so a big patch scrolls off
+# before the big-days list records it. Raise this when that happens.
+KNOWN_MAJOR_PATCH = 1795713708
+_CHANGE = re.compile(r"<li\b|>\s*-\s")
+
+
+def latest_major_patch(client: DeadlockAPIClient) -> int:
+    """When the latest big patch shipped, in Unix seconds.
+
+    The curated list omits the October 30 and November 26, 2026 patches and
+    Valve titled the latter "Minor Update", so also count the listed changes.
+    """
+
+    def seconds(value: str) -> int:
+        return int(datetime.fromisoformat(value).timestamp())
+
+    def big_days(rows: Any) -> list[int]:
+        try:
+            return [seconds(day) for day in rows]
+        except (AttributeError, TypeError) as exc:
+            raise ValueError("Invalid patch dates") from exc
+
+    def big_posts(rows: Any) -> list[int]:
+        if not rows:
+            raise ValueError("No patch notes")
+        # Forum posts only link to Steam and their dates move with each edit.
+        try:
+            return [
+                seconds(row["pub_date"])
+                for row in rows
+                if row["source"] == "steam"
+                and len(_CHANGE.findall(row["content"])) >= 100
+            ]
+        except (AttributeError, KeyError, TypeError) as exc:
+            raise ValueError("Invalid patch notes") from exc
+
+    days = client.get_json("/v1/patches/big-days", parse=big_days, stale_if_error=True)
+    posts = client.get_json("/v2/patches", parse=big_posts, stale_if_error=True)
+    return max([KNOWN_MAJOR_PATCH, *days, *posts])
 
 
 @dataclass(frozen=True)

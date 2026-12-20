@@ -68,6 +68,19 @@ Do not edit between the markers.
 
 ### Milestone 3: Counter-Item & Community Build Recommender
 
+- M3-4: added `build_ranking.rank_builds`, a [community build ranking](BUILD_RANKING.md)
+  that needs only a hero. It compares each build with the hero's average, allows for
+  luck by number of players and folds near copies. Each result has the Build ID,
+  ability order, item path, sample size and any out-of-date flags. Enemy fit is an
+  optional note that never changes the order. It checks crowd control per enemy and
+  reports unconfirmed answers rather than gaps. `Build.ability_order` now separates
+  unlocks from point spends, and major patches are detected from the Steam notes.
+  Ability orders stop at the first full run, optional items are labeled in fit notes,
+  and a failed lookup no longer loses the ranking. The summary distinguishes
+  unreadable proven builds from a lack of proven records. Fit notes label
+  upgrade-dependent control without repeating the enemy's name.
+  The patch audit flags a newer major patch, and author account IDs are
+  no longer read.
 - M3-3: added a Python [draft buy plan](BUY_PLANS.md) with named enemy
   reasons, timing, component paths and hero-specific purchase evidence.
   The patch audit covers [44 reviewed heroes](HERO_TRAITS.md) and
