@@ -1,4 +1,48 @@
+import json
+from pathlib import Path
+
 import pytest
+
+FIXTURES = Path(__file__).with_name("fixtures")
+
+
+@pytest.fixture
+def audit(monkeypatch):
+    monkeypatch.syspath_prepend(str(FIXTURES.parents[1] / "scripts"))
+    import audit_item_tags
+
+    return audit_item_tags
+
+
+@pytest.fixture
+def recorded_draft(audit):
+    # Reconstruct only fields consumed by the live loader from the trimmed audit.
+    heroes = []
+    items = json.loads(audit.FIXTURE.read_text())
+    rows = json.loads(audit.HERO_FIXTURE.read_text())
+    for row in rows:
+        slots = {}
+        for n, a in enumerate(row["kit"], 1):
+            slots[f"signature{n}"] = a["key"]
+            items.append(
+                dict(
+                    type="ability",
+                    class_name=a["key"],
+                    name=a["name"],
+                    description={"desc": a["text"]},
+                    properties={k: {"value": v} for k, v in a["properties"].items()},
+                )
+            )
+        heroes.append(
+            dict(id=row["id"], name=row["name"], player_selectable=True, items=slots)
+        )
+    assert audit.hero_recording(heroes, items) == rows
+    return {
+        "heroes": heroes,
+        "items": items,
+        "build-tags": [],
+        "item-stats": json.loads((FIXTURES / "item-stats.json").read_text()),
+    }
 
 
 @pytest.fixture

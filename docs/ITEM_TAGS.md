@@ -37,7 +37,7 @@ reduction can affect fire rate, Spirit Power or outgoing damage.
 
 ## Overrides
 
-- **Celestial Blessing** (3729138568) — The owner confirms the global ally cleanse also cleanses the buyer.
+- **Celestial Blessing** (3729138568) — Cleanses the buyer and allies across the map.
 - **Heroic Aura** (2108215830) — Grants bullet resist to nearby friendly units, including the buyer.
 - **Shadow Strike** (2319629810) — A melee hit from stamina stealth steals both resists. The tooltip says active, but activation is passive.
 - **Vortex Web** (1152158042) — The active applies Slowing Hex, which locks movement abilities and items.

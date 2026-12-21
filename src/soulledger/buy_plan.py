@@ -3,11 +3,12 @@
 from dataclasses import dataclass
 from itertools import product
 from math import sqrt
+from typing import Literal
 
 from soulledger.analytics import PurchaseHistory
 from soulledger.assets import GameAssets, Item, ItemEffect, property_number
 from soulledger.features import Priors
-from soulledger.recommender import Tag, item_reasons
+from soulledger.recommender import Reason, Tag, item_reasons
 from soulledger.threats import Threat, rank_threats
 from soulledger.timeline import MatchState
 from soulledger.traits import (
@@ -22,11 +23,36 @@ from soulledger.traits import (
 class Purchase:
     item: Item
     tag: Tag
-    mode: str
-    when: str
+    mode: Literal["innate", "passive", "active"]
+    timing: str
     reason: str
     enemy_ids: tuple[int, ...]
     components: tuple[Item, ...]
+    buy_separately: bool
+    needs: tuple[str, ...]
+    effects: tuple[Reason, ...]
+
+    @property
+    def when(self) -> str:
+        """Combined wording for the printable example plans."""
+        if self.buy_separately:
+            return self.timing + ", buy separately at full price"
+        if self.components:
+            return (
+                self.timing
+                + ", build from "
+                + " and ".join(c.name for c in self.components)
+            )
+        return self.timing
+
+
+@dataclass(frozen=True)
+class SkippedNeed:
+    need: str
+    enemy_ids: tuple[int, ...]
+    score: float
+    threshold: float
+    reason: Literal["below_threshold", "no_supported_item", "plan_full"]
 
 
 @dataclass(frozen=True)
@@ -35,6 +61,8 @@ class BuyPlan:
     missing_traits: tuple[int, ...]
     warnings: tuple[str, ...]
     summary: str
+    status: Literal["ready", "no_special_purchases", "insufficient_evidence"]
+    skipped: tuple[SkippedNeed, ...]
 
 
 @dataclass(frozen=True)
@@ -497,7 +525,7 @@ def buy_plan(
 
     reviewed = {}
     for threat in ranked:
-        traits = hero_traits(assets, threat.hero_id)
+        traits = hero_traits(assets, threat.hero_id, warnings)
         if traits is None:
             missing.append(threat.hero_id)
             warnings.append(f"No reviewed traits for {name(threat.hero_id)}.")
@@ -508,7 +536,7 @@ def buy_plan(
         (n for key, n in counts.items() if _sold(assets.items.by_id.get(key))),
         default=0,
     )
-    if hero_traits(assets, hero_id) is None:
+    if hero_traits(assets, hero_id, warnings) is None:
         warnings.append(
             f"No current review for {name(hero_id)}. The plan relies on past purchases."
         )
@@ -518,6 +546,8 @@ def buy_plan(
             tuple(missing),
             tuple(warnings),
             f"Cannot verify item fit for {name(hero_id)}.",
+            "insufficient_evidence",
+            (),
         )
     votes = _votes(ranked, reviewed)
     full_control = [
@@ -552,35 +582,63 @@ def buy_plan(
             if _sold(assets.items.by_id.get(k))
             and assets.items.by_id[k].cost < item.cost
         )
-        when = {1: "Lane", 2: "Early fights", 3: "Midgame", 4: "Late fights"}[item.tier]
+        timing = {1: "Lane", 2: "Early fights", 3: "Midgame", 4: "Late fights"}[
+            item.tier
+        ]
         # Two upgrades may coexist, but a single Grit can't pay for both.
-        if any(c.id in used_components for c in components):
+        separate = any(c.id in used_components for c in components)
+        if separate:
             components = ()
-            when += ", buy separately at full price"
-        elif components:
-            used_components.update(c.id for c in components)
-            when += ", build from " + " and ".join(c.name for c in components)
+        used_components.update(c.id for c in components)
         chosen.append(
             Purchase(
-                item,
-                option.tag,
-                option.mode,
-                when,
-                reason + ".",
-                tuple(t.hero_id for t in targets),
-                components,
+                item=item,
+                tag=option.tag,
+                mode=option.mode,
+                timing=timing,
+                reason=reason + ".",
+                enemy_ids=tuple(t.hero_id for t in targets),
+                components=components,
+                buy_separately=separate,
+                needs=tuple(sorted(addresses)),
+                effects=item_reasons(item.id, assets.item_effects[item.id]),
             )
         )
         covered.update(addresses)
         if len(chosen) == 5:
             break
     chosen.sort(key=lambda entry: entry.item.cost)
+    supported = {candidate[2] for candidate in ranking}
+    skipped = []
+    for need, group in votes.items():
+        if not group or need in covered:
+            continue
+        if need not in weights:
+            reason = "below_threshold"
+        elif need not in supported:
+            reason = "no_supported_item"
+        else:
+            reason = "plan_full"
+        skipped.append(
+            SkippedNeed(
+                need=need,
+                enemy_ids=tuple(group),
+                score=round(sum(group.values()), 3),
+                threshold=THRESHOLDS[need],
+                reason=reason,
+            )
+        )
+    status = "insufficient_evidence"
     if chosen:
+        status = "ready"
         summary = "Situational buys based on the draft and past purchases. Keep your core build."
     elif missing:
         summary = "No supported counter buy for the reviewed enemies."
     elif weights:
         summary = "No well-supported counter purchase for this hero."
     else:
+        status = "no_special_purchases"
         summary = "No special counter purchase needed. Follow your usual build."
-    return BuyPlan(tuple(chosen), tuple(missing), tuple(warnings), summary)
+    return BuyPlan(
+        tuple(chosen), tuple(missing), tuple(warnings), summary, status, tuple(skipped)
+    )

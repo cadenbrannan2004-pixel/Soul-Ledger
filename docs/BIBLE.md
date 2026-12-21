@@ -141,27 +141,27 @@ hand. CI fails if it is stale.
 | Module | Lines | Status |
 | --- | ---: | --- |
 | `src/soulledger/__init__.py` | 0 | stub |
-| `src/soulledger/analytics.py` | 339 | implemented |
-| `src/soulledger/api.py` | 273 | implemented |
-| `src/soulledger/assets.py` | 270 | implemented |
+| `src/soulledger/analytics.py` | 399 | implemented |
+| `src/soulledger/api.py` | 322 | implemented |
+| `src/soulledger/assets.py` | 277 | implemented |
 | `src/soulledger/baseline.py` | 220 | implemented |
-| `src/soulledger/build_ranking.py` | 473 | implemented |
-| `src/soulledger/buy_plan.py` | 553 | implemented |
+| `src/soulledger/build_ranking.py` | 532 | implemented |
+| `src/soulledger/buy_plan.py` | 608 | implemented |
 | `src/soulledger/config.py` | 16 | implemented |
 | `src/soulledger/dataset.py` | 212 | implemented |
 | `src/soulledger/explain.py` | 200 | implemented |
 | `src/soulledger/features.py` | 226 | implemented |
 | `src/soulledger/ingest.py` | 174 | implemented |
-| `src/soulledger/recommender.py` | 231 | implemented |
+| `src/soulledger/recommender.py` | 232 | implemented |
 | `src/soulledger/service/__init__.py` | 0 | stub |
-| `src/soulledger/service/app.py` | 111 | implemented |
+| `src/soulledger/service/app.py` | 250 | implemented |
 | `src/soulledger/service/live.py` | 0 | stub |
 | `src/soulledger/service/matchup.py` | 160 | implemented |
 | `src/soulledger/spikes.py` | 149 | implemented |
 | `src/soulledger/threats.py` | 147 | implemented |
 | `src/soulledger/timeline.py` | 179 | implemented |
 | `src/soulledger/train_win_model.py` | 264 | implemented |
-| `src/soulledger/traits.py` | 569 | implemented |
+| `src/soulledger/traits.py` | 680 | implemented |
 
 22 modules: 19 implemented, 3 stub. Lines are non-empty lines.
 
@@ -169,11 +169,11 @@ hand. CI fails if it is stale.
 
 | Test file | Tests |
 | --- | ---: |
-| `tests/test_analytics.py` | 11 |
-| `tests/test_api.py` | 29 |
+| `tests/test_analytics.py` | 14 |
+| `tests/test_api.py` | 33 |
 | `tests/test_assets.py` | 11 |
 | `tests/test_baseline.py` | 7 |
-| `tests/test_build_ranking.py` | 27 |
+| `tests/test_build_ranking.py` | 32 |
 | `tests/test_buy_plan.py` | 24 |
 | `tests/test_config.py` | 4 |
 | `tests/test_dataset.py` | 10 |
@@ -181,7 +181,9 @@ hand. CI fails if it is stale.
 | `tests/test_features.py` | 10 |
 | `tests/test_ingest.py` | 10 |
 | `tests/test_item_tags.py` | 18 |
+| `tests/test_patch_traits.py` | 9 |
 | `tests/test_probe_live_api.py` | 13 |
+| `tests/test_recommendations.py` | 25 |
 | `tests/test_service.py` | 28 |
 | `tests/test_snapshot_assets.py` | 1 |
 | `tests/test_spikes.py` | 17 |
@@ -190,7 +192,7 @@ hand. CI fails if it is stale.
 | `tests/test_timeline.py` | 14 |
 | `tests/test_train_win_model.py` | 8 |
 
-290 tests in 20 files.
+336 tests in 22 files.
 
 ### Milestone progress (`docs/MILESTONES.md`)
 
@@ -199,12 +201,12 @@ hand. CI fails if it is stale.
 | Milestone 0: Project Foundation & Living Bible | 7/7 | complete |
 | Milestone 1: Data Layer, Game Assets & Deadlock API Clients | 7/7 | complete |
 | Milestone 2: Win Probability, Threat & Explainability Engine | 8/8 | complete |
-| Milestone 3: Counter-Item & Community Build Recommender | 3/4 | in progress |
-| Milestone 4: Section 1 MVP — Live In-Game Companion Web App | 4/14 | in progress |
+| Milestone 3: Counter-Item & Community Build Recommender | 3/5 | in progress |
+| Milestone 4: Section 1 MVP — Live In-Game Companion Web App | 5/14 | in progress |
 | Milestone 5: Section 2 — Post-Match Companion | 0/6 | planned |
 | Milestone 6: Section 3 — Build Playground & Desktop Packaging | 0/5 | planned |
 
-29/51 cards complete across 7 milestones.
+30/52 cards complete across 7 milestones.
 
 ### Architecture decisions (`docs/DECISIONS.md`)
 
@@ -226,6 +228,8 @@ hand. CI fails if it is stale.
 | ADR-014 | Use buyer-facing counter tags from item tooltips | Accepted |
 | ADR-015 | Keep draft counters separate from standalone build ranking | Accepted |
 | ADR-016 | Rank community builds by a cautious win rate | Accepted |
+| ADR-017 | Independent hero-select requests | Accepted |
+| ADR-018 | Keep reviewed hero traits through numeric balance changes | Accepted |
 
-16 ADRs recorded.
+18 ADRs recorded.
 <!-- AUTO-SYNC:END -->

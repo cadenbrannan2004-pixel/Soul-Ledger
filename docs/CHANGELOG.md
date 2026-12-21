@@ -40,6 +40,31 @@ Do not edit between the markers.
 
 ### Milestone 4: Live In-Game Companion Web App
 
+- A balance patch that shrinks a stealth, flight or healing duration to
+  almost nothing now drops the review, as control durations already did.
+  The balance patch replay records its data dates and sample.
+- M4-13: a reply that trickles in now times out as a whole, so plans and
+  builds no longer hang behind a stuck upstream and shutdown no longer waits
+  on it. Builds stop calling upstream once nobody waits for them, so quick
+  hero switching cannot starve the next ranking. Purchase history falls back
+  only to yesterday's window, and never across the last major patch.
+  Running out of time no longer reports a patch notes outage, unless every
+  build loaded first. A plan stops waiting for purchase history after eleven
+  seconds, and a first start on a slow link has 30 seconds for game assets.
+- Plans and build fit notes keep [reviewed traits](ARCHITECTURE.md#hero-evidence)
+  after numeric balance edits when the same abilities still support them.
+  Both panels receive named warnings for opponents and the selected hero.
+  The patch audit still flags these kits for review. See the
+  [three-version replay](BUY_PLANS.md#balance-patch-replay).
+- M4-13: added independent [buy plan and community build routes](ARCHITECTURE.md#hero-select-recommendations-m4-13)
+  and regenerated the web API types. Plans explain skipped needs and split
+  timing, components and payment advice. Both routes include item effects,
+  activation modes and warnings. Purchase history loads alongside matchup
+  data so a slow purchase query leaves predictions available. Concurrent
+  plans share one purchase query. Changing heroes can start a new ranking
+  immediately. Slow rankings return partial lists, and saved data used
+  during outages carries its age. Build records may span earlier versions.
+  The panels remain with M4-10 and M4-11.
 - Hero select uses Hidden King and Archmother, labels the draft outlook
   and calls out drafts without strong counters. A rounded tie on one
   side no longer triggers an uneven-history warning for nearly equal rates.
@@ -60,7 +85,6 @@ Do not edit between the markers.
   list get named warnings. Unknown-side explanations select standout heroes
   from their averaged contributions. Missing or invalid models and unavailable
   matchup tables return 503. Save and load both reject invalid calibration.
-  M4-13 tracks item plans and ranked builds after Milestone 3.
 - M4-1: added a local FastAPI service with health, hero and item endpoints
   and typed OpenAPI responses. Startup refreshes assets after 24 hours or
   on demand and keeps the last good copy on outages or invalid responses.
@@ -98,7 +122,7 @@ Do not edit between the markers.
   and Phantom Strike. Heroic Aura's reason now covers nearby friendly
   units, including the buyer.
   Recorded the owner’s item clarifications and independent build browsing
-  decision. The endpoint and panel remain with M4-13 and M4-10.
+  decision. M4-13 serves the plan and M4-10 tracks the panel.
 - M3-1: added fifteen buyer-facing counter tags from shop tooltips. The
   [full shop table](ITEM_TAGS.md) lists 85 tagged items and 88 untagged
   items. It preserves each activation mode. The patch audit reports

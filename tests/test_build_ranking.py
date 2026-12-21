@@ -243,7 +243,9 @@ def test_fit_names_enemies_and_items_without_changing_the_order(
     client, assets, monkeypatch
 ):
     traits = {SEVEN: frozenset({"Spirit", "Stun"}), ABRAMS: frozenset({"Healing"})}
-    monkeypatch.setattr(build_ranking, "hero_traits", lambda _, key: traits.get(key))
+    monkeypatch.setattr(
+        build_ranking, "hero_traits", lambda _, key, warnings: traits.get(key)
+    )
     plain = rank(client, assets)
     fitted = rank(client, assets, enemies=(SEVEN, ABRAMS, HAZE, SEVEN))
     assert ids(fitted) == ids(plain)
@@ -551,7 +553,7 @@ def test_summary_distinguishes_unreadable_proven_builds_from_weak_records(
     client.cache_dir /= "runner-up"
     ranking = rank(client, assets)
     assert ranking.builds[0].proven and ranking.builds[0].build_id == 722326
-    assert ranking.summary.startswith("1 of 5 builds shown beat the Kelvin average")
+    assert ranking.summary.startswith("1 of 5 builds shown beat the average for Kelvin")
 
 
 def test_lookups_stop_at_four_per_place(client, assets, data):
@@ -612,3 +614,60 @@ def test_major_patch_uses_change_count_and_flags_mixed_windows(
     data["big-days"] = ["2026-12-19T01:00:00Z"]
     client.cache_dir /= "curated"
     assert rank(client, assets).major_patch == 1797642000
+
+
+def test_summary_preserves_leading_article_in_hero_name(client, assets):
+    assets.heroes.by_id[KELVIN] = replace(
+        assets.heroes.by_id[KELVIN], name="The Doorman"
+    )
+    assert "beat the average for The Doorman" in rank(client, assets).summary
+
+
+def test_running_out_of_time_cuts_the_list_without_blaming_patch_notes(
+    client, assets, monkeypatch
+):
+    lookup = build_ranking.builds
+    calls = []
+
+    def lookups_then_cancel(*args, **kwargs):
+        calls.append(kwargs["build_id"])
+        if len(calls) == 2:
+            client.cancelled = True  # As when the budget runs out or the player leaves.
+        return lookup(*args, **kwargs)
+
+    monkeypatch.setattr(build_ranking, "builds", lookups_then_cancel)
+    ranking = rank(client, assets)
+    assert len(ranking.builds) == 1 and len(calls) == 2
+    assert ranking.warnings == (
+        "Build lookups took too long, so the list is cut short.",
+    )
+
+
+def test_explicit_dates_never_borrow_an_earlier_saved_window(client, assets, data):
+    start = WINDOW.min_unix_timestamp
+    analytics.hero_build_stats(client, [KELVIN], filters=Filters(start - 86400))
+    data["stats"] = None
+    with pytest.raises(analytics.DeadlockAPIError):
+        rank_builds(client, KELVIN, assets, filters=Filters(start))
+
+
+def test_each_ranking_reports_only_its_own_saved_data(client, assets):
+    client.oldest_fallback_s = 7200.0  # Left over from an earlier ranking.
+    assert not any("saved" in w for w in rank(client, assets).warnings)
+
+
+def test_time_running_out_after_the_last_build_still_flags_patch_notes(
+    client, assets, monkeypatch
+):
+    notes = build_ranking.latest_major_patch
+
+    def out_of_time(*args):
+        client.cancelled = True  # Every build has loaded by now.
+        return notes(*args)
+
+    monkeypatch.setattr(build_ranking, "latest_major_patch", out_of_time)
+    ranking = rank(client, assets)
+    assert len(ranking.builds) == 5
+    assert ranking.warnings == (
+        "Patch notes are unavailable. A newer major patch may exist.",
+    )

@@ -1069,8 +1069,9 @@ the overrides in `recommender.py`. The audit also checks each use in
 `ANSWERS` separately for availability, tier, price, tag, mode and minimum
 effect. A change can invalidate just one use of a dual-purpose item.
 The audit also compares the four signatures per selectable hero and
-prints a version for each unreviewed kit. Inspect the changed evidence
-before updating the single review table in `traits.py`. Recheck the damage
+lists both numeric changes and unreviewed kits. It prints the full kit
+version and the mechanics version in that order. Inspect the changed
+evidence before updating both fields in `REVIEWS` in `traits.py`. Recheck the damage
 judgment and patch-specific item uses in `buy_plan.py`. Run again with
 `--refresh` to update both recordings and Markdown tables. Inspect the
 diffs, adjust rule tests, then run `make check`. CI replays the recordings
@@ -1083,7 +1084,7 @@ Call `analytics.purchase_history(client, state.start_time)` and pass
 its result to `buy_plan.buy_plan(state, hero_id, priors, assets, history)`.
 Only draft states qualify. Use whole-match priors as in ADR-009 and
 ADR-010. The [eleven real examples](BUY_PLANS.md) include the comparison
-with winning purchases. This Python function does not change the public API.
+with winning purchases. [M4-13](#hero-select-recommendations-m4-13) serves the result.
 
 ### Hero evidence
 
@@ -1091,8 +1092,34 @@ Join the four signature class names in
 [heroes](https://api.deadlock-api.com/v1/assets/heroes) to
 [abilities](https://api.deadlock-api.com/v1/assets/items). Version the
 ordered keys, names, cleaned descriptions including upgrades, and property
-values. Even a balance edit can require review. Unknown or changed enemies
-lose their votes and produce named warnings. Other enemies still count.
+values. An exact match uses the current review. On any difference check
+the second version against [ADR-018](DECISIONS.md#adr-018-keep-reviewed-hero-traits-through-numeric-balance-changes).
+
+- Compare the four abilities in order. Keep their keys, names, wording,
+  property keys and rule evidence per ability. A missing or extra
+  signature, a renamed property or an effect moving between abilities
+  invalidates the review even when the combined trait list matches.
+- Allow changes to standalone decimal numbers in text and scalar values
+  with the same units (plain, meters, seconds or percent). Preserve signs
+  and zero because they can turn a benefit into a cost or disable an
+  effect. The charge delay field `AbilityCooldownBetweenCharge` accepts
+  both -1 and 0 as well as positive delays. Compare unknown formats literally.
+- A changed rule, such as a heal falling below its minimum, loses the
+  review. Some control, stealth, flight and healing rules only check for a
+  positive duration. For those abilities also guard properties ending in
+  `Duration` or `Time` and possible durations in tooltip text, including
+  upgrades. Require review if a change crosses 0.75 seconds (the brief
+  stun boundary) or changes a value below 0.2 seconds (Mirage's reviewed
+  brief lift). This deliberately treats bare numbers in those tooltips as
+  possible durations.
+
+When only those balance numbers differ, keep the votes. Both recommendation
+routes name the affected enemies and buyer in `warnings`, even for an
+empty plan or a hero-only build request. Unknown or incompatible enemies
+lose their votes and get named warnings. Other enemies still count.
+The buyer's traits never determine purchases or build order.
+See the [balance patch replay](BUY_PLANS.md#balance-patch-replay).
+
 [The review table](HERO_TRAITS.md) separates rule evidence from judgment.
 Healing requires a substantial recovery property and supporting wording.
 For example, Scorn heals based on damage and Tag Along heals over time.
@@ -1226,8 +1253,8 @@ in plain words, with real top fives and the stability check.
    most 20 lookups. Do not start from the catalog's weekly favorites: most rows are
    null, and Haze's favorites were last updated months ago. The most played Haze build
    was outside the first 20,000 results. Skip a build that fails to load or comes
-   back with another ID, with a warning. Stop after two failed requests in a row,
-   because each is already retried, and keep the builds found so far.
+   back with another ID, with a warning. Stop after two consecutive network
+   failures and keep the builds found so far.
    Count proven builds among those shown. If none of them are proven, check
    the highest score in the original stats to distinguish missing build details
    from a lack of positive scores.
@@ -1259,17 +1286,30 @@ mobility needs no second rule. A test checks this against the recorded shop.
 
 A cold ranking takes about three seconds and a cached one a fraction of that.
 
-## Local API (M4-1, M4-2)
+## Local API (M4-1, M4-2, M4-13)
 
 [Run the FastAPI service](../README.md#run-the-local-api) on `127.0.0.1:8000`.
 Each process loads one `GameAssets` and one `WinModel` at startup. FastAPI's
-lifespan state shares both and a single `DeadlockAPIClient` until shutdown.
-A lock serializes matchup requests for the local user so concurrent requests
-share a single cache fill and take turns using the booster.
+lifespan state shares both until shutdown. Each `DeadlockAPIClient` has
+one caller at a time. `matchup_lock` protects the main client, the daily
+priors and the booster. Only the purchase worker uses the second client.
+Each build request opens and closes its own client so quick hero changes
+can run concurrently. Disk cache entries are replaced atomically.
 Startup fetches missing entries and refreshes heroes, items and build tags
 independently once each cache entry reaches 24 hours. To refresh all three
 after a patch, prefix the run command with `SOULLEDGER_REFRESH_ASSETS=1`.
-The service uses a five-second HTTP timeout and no retries. `make web-assets`
+The service uses a five-second HTTP timeout (ten for the larger purchase
+query) and no retries. `DeadlockAPIClient.get_json` streams each body and
+applies the timeout to the whole reply, because httpx times each socket
+read separately and a reply trickling one byte a second would never end.
+Setting `cancelled` drops the reply in flight at its next chunk and refuses
+new calls. Shutdown cancels the purchase client. Uvicorn first lets
+open requests finish, so a plan waiting on purchases can delay shutdown
+by up to the ten-second limit. The limit applies to the body only, so a
+plan also stops waiting after eleven seconds and returns 503 even if the
+download is stuck on trickled headers. Shutdown still waits for such a
+download to end, about 71 seconds in one review test. Startup loads assets with a
+30-second limit because the item catalog is about 500 KB compressed. `make web-assets`
 bypasses the disk cache and updates only the demo catalog.
 
 The service requires at least one hero and one upgrade. If a refresh fails
@@ -1329,7 +1369,86 @@ restored from Git and the service restarted. The first matchup for a UTC day loa
 preceding 14 complete days of counter and synergy stats. Validate both
 tables before caching. A failed fetch, invalid table or table with no
 games returns 503 and the next request can retry. Missing individual pairs
-follow the normal sparse-history rules. M4-13 adds independent access to the plan and builds.
+follow the normal sparse-history rules.
+
+### Hero-select recommendations (M4-13)
+
+Call the two routes independently or concurrently with `/api/matchup`
+([ADR-017](DECISIONS.md#adr-017-independent-hero-select-requests)).
+Neither route needs the model. Both use strict integer IDs from the service
+catalog, return 422 for malformed bodies and 400 for unknown or duplicate
+heroes. HTTP 503 with `detail` means required data could not be loaded.
+Keep other results visible and retry the failed request. See the
+[curl examples](../README.md#get-a-buy-plan-or-browse-builds).
+
+**`POST /api/buy-plan`** accepts the same `MatchupRequest` as prediction.
+The buyer must be on your team. Side has no effect on the order.
+The plan and prediction share the same pre-match priors. A single worker
+loads purchase history in parallel with those priors and keeps one successful
+result per UTC day in memory. Concurrent requests for that day share the
+same attempt. Both windows end before that day's midnight. The plan
+releases `matchup_lock` before waiting for purchases. After a failed query
+or a fallback to an older day, the next request retries the current day.
+
+On a failed build stats query, look for the most recent valid saved window
+among the previous 14 UTC days. Only read local files for these older
+dates. A failed purchase query may use only yesterday's saved window, and
+not if that window starts before `KNOWN_MAJOR_PATCH`, since an older one
+can span a major patch with nothing but its age to say so. Explicit date
+filters never borrow another window. Keep the original window dates and warn how old the
+data is. A build request may also use its last valid stats, build details
+or patch notes after their hourly refresh fails. This does not change
+prediction or the way the plan loads matchup data.
+
+| Plan status | What to show |
+|---|---|
+| `ready` | Up to five purchases in price order, with any warnings |
+| `no_special_purchases` | No need qualified in a fully reviewed draft. Follow the usual build. |
+| `insufficient_evidence` | Purchase history, trait coverage or item fit could not support advice. Show `summary` and `warnings`. |
+
+Each purchase has a full shop `item`, a primary `tag` and `mode`, a named
+`reason`, `enemy_ids` and the actual `needs` covered. Show `timing` separately
+from `components`. When `buy_separately` is true, another upgrade uses the
+component, so pay full price. `effects` lists all shop tags with their modes.
+For example, Toxic Bullets can cover both Healing and Tank with passive
+anti-heal and anti-tank effects. A tag alone does not mean the plan chose
+that use.
+
+`missing_traits` lists unreviewed enemies. For each need with votes but no
+purchase, `skipped` gives the voting enemies, score, threshold and reason.
+`below_threshold` includes the check for five full control votes.
+`no_supported_item` means no item passed the purchase and effect checks.
+`plan_full` means five higher priorities took the slots. Without enough
+purchase history the planner stops before voting.
+
+**`POST /api/builds`** takes `hero_id` and optionally `enemy_team` with six
+other heroes. No draft history, purchase query or model is needed.
+The [ranking](#community-build-ranking-m3-4) includes `summary`, `warnings`,
+`caveat` and up to five builds. Show `build_id`, `reason`, `matches`, `players`,
+`proven` and `outdated` alongside the ability order and item path. Each path
+item carries `available` and its shop `effects`. A missing item retains its ID.
+Only `fit` and opponent warnings depend on opponents. Show the ranking's
+`warnings` alongside fit notes, including balance changes for the selected
+hero even when browsing without opponents. An unanswered need has
+no confirmed answer in the path.
+
+Fetch stats first, then build details in rank order, then patch notes.
+After nine seconds the client can still read saved entries but starts no
+more network calls. A partial list gets a warning if time runs out during
+lookups, without a patch notes warning for notes it had no time to read.
+The service stops waiting at 14 seconds, or when the player leaves, and
+returns 503 if the worker is still busy. Either way it cancels the client,
+so the worker drops its call in flight and starts no more. The worker
+closes its client when it exits.
+
+Build status is `ready` with at least one result, including partial results.
+If stats loaded but every build lookup failed, keep the average and warnings
+with `status` set to `unavailable`. Empty stats for a selectable hero are
+an outage and return 503 without a saved copy. Disabled heroes with no
+games return `insufficient_evidence`. Empty stats, missing builds and
+malformed build details never overwrite a good cache entry. The caveat
+explains that games may come from earlier versions of the displayed build.
+No route changes the fields returned by `/api/items`.
 
 ## Dual-mode live companion
 
@@ -1368,7 +1487,7 @@ the last known state.
 | `traits.py` | Implemented (M3-3) | Reviewed hero kits, evidence and which protections work on each control effect. |
 | `buy_plan.py` | Implemented (M3-3) | Hero-select counter purchases and named reasons. |
 | `build_ranking.py` | Implemented (M3-4) | Community builds ranked by their own record, with optional enemy fit. |
-| `service/app.py` | Implemented (M4-1, M4-2) | Local FastAPI service for health, heroes, items and matchups. |
+| `service/app.py` | Implemented (M4-1, M4-2, M4-13) | Local FastAPI service for health, heroes, items, matchups, draft purchases and community builds. |
 | `service/matchup.py` | Implemented (M4-2) | Draft validation, calibrated factors and ranked threats for the selected hero. |
 | `service/live.py` | Stub (M4) | Live adapter: polls active matches, reads the SSE stream, keeps the match state current. |
 

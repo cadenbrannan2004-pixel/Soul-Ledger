@@ -158,7 +158,7 @@ class Ability:
 
 
 def kit_version(kit: tuple[Ability, ...]) -> str:
-    """Any signature, wording or value change requires a fresh trait review."""
+    """Identify every signature, wording or value change for the patch audit."""
     data = [(a.key, a.name, a.text, a.properties) for a in kit]
     return hashlib.sha256(json.dumps(data, sort_keys=True).encode()).hexdigest()[:16]
 
@@ -166,6 +166,13 @@ def kit_version(kit: tuple[Ability, ...]) -> str:
 def signatures(row: dict) -> tuple[str, ...]:
     items = row.get("items")
     if not isinstance(items, dict):
+        return ()
+    # An extra signature changes the kit even if the item catalog lacks its ID.
+    if any(
+        k.startswith("signature")
+        and k not in {"signature1", "signature2", "signature3", "signature4"}
+        for k in items
+    ):
         return ()
     keys = [items.get(f"signature{i}") for i in range(1, 5)]
     return tuple(k for k in keys if isinstance(k, str))

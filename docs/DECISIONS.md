@@ -603,3 +603,81 @@ treats 999 and 1,000 games differently and still admits one-player builds.
 The [measured top fives](BUILD_RANKING.md#how-we-chose-the-numbers) are stable, and a new
 build needs a few hundred players before it can rank well. Good niche builds can be
 missed. The score still reflects who plays a build and makes no claim that it causes wins.
+
+## ADR-017: Independent hero-select requests
+
+**Status:** Accepted
+**Date:** 2026-12-20
+
+### Context
+
+The build browser needs only a hero. The plan needs the draft and purchase
+history. Predictions need the model. Waiting for all three would tie the
+fastest result to the slowest upstream lookup.
+
+### Decision
+
+Keep `POST /api/matchup` unchanged. Add `POST /api/buy-plan` and
+`POST /api/builds` as separate requests. Let callers run them together and
+display or retry each result independently. Share the draft validation and
+daily priors. One purchase worker owns a separate client. Requests for the
+same UTC day share its current attempt and retry after a failure. Each build
+request owns a short-lived client, so switching heroes never requires a
+lock on the previous ranking.
+
+Spend the first nine seconds on stats, build details and finally patch
+notes, in that order. Stop starting network calls at nine seconds and
+return any entries found. Bound the whole wait at 14 seconds to leave
+room before the web app's 15-second timeout. If refresh fails, label the
+age of saved ranking or purchase data and allow a retry.
+
+Each request has a total time limit, not only a per-read one, so a reply
+that trickles in ends and the next request starts a fresh attempt. A build
+request that times out or whose player leaves stops its worker from making
+further calls, so switching heroes never fills the thread pool. Shutdown
+stops the purchase download the same way.
+
+A failed purchase query may reuse only yesterday's saved window, and never
+one that starts before `KNOWN_MAJOR_PATCH`. An older window could mix in
+purchases from before a major patch with only an age note to show for it.
+Build stats keep the 14-day look-back because rankings already warn when
+their window spans the major patch.
+
+### Consequences
+
+The app tracks loading and errors per panel. A failed purchase query leaves
+predictions and builds available. A failed matchup table affects both prediction
+and the plan. All three need the hero catalog. See the
+[API contract](ARCHITECTURE.md#hero-select-recommendations-m4-13).
+
+## ADR-018: Keep reviewed hero traits through numeric balance changes
+
+**Status:** Accepted
+**Date:** 2026-12-20
+
+### Context
+
+A single damage edit used to remove every vote from the affected hero.
+Version 6891 differs from the review on 12 heroes. Eleven differences are
+charge delays. The twelfth changes what determines Drifter's damage.
+
+### Decision
+
+Keep the review with a named warning when only numbers change and the
+same abilities still supply the same rule evidence. Check each signature
+independently, including upgrade wording, units and property names.
+Drop uncertain kits, including changes that can switch an effect off or
+make a control, stealth, flight or healing duration negligible. See the
+[comparison rules](ARCHITECTURE.md#hero-evidence).
+
+Show the warning for the selected hero and each affected opponent on the
+plan and the build ranking. Keep changed kits in the patch audit until
+someone reviews them again. Neither the draft prediction nor the order
+of community builds depends on this decision.
+
+### Consequences
+
+An old damage or mobility judgment can become less accurate after a
+balance change. A warning makes that uncertainty visible. Reordered
+upgrade text can still suppress useful evidence until review. See the
+[historical replay](BUY_PLANS.md#balance-patch-replay).

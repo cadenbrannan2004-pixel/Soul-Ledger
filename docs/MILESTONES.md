@@ -224,6 +224,18 @@ Exit criteria: for any state, the engine returns ranked affordable items with re
     Unlock and point-spend events stay separate and end with the first full
     order. Legacy items stay visible
     and an item counts once per tag.
+- [ ] **M3-5** `data`: Detect upgrade moves in reviewed hero kits
+  - Goal: the kit and mechanics versions include each ability's structured
+    `upgrades` field, so a bonus moving between upgrade levels with no tooltip
+    change still needs review.
+  - Done when: a test moves a bonus between two upgrade levels with the same
+    wording and the review drops, and the patch audit lists the hero.
+  - Notes: `Ability.parse` reads only the description and properties today.
+    Shiv's Slice and Dice shows that bonuses do move between upgrade levels
+    (see the [balance patch replay](BUY_PLANS.md#balance-patch-replay)). That
+    move was caught only because the tooltip order also changed. Adding
+    `upgrades` changes all 44 kit hashes as well as the mechanics hashes in
+    `traits.py`, so recompute both.
 
 ## Milestone 4: Section 1 MVP — Live In-Game Companion Web App
 
@@ -249,7 +261,7 @@ builds, with the delay labeled.
     covers calibration and averaging. Show `unmodeled_pick` warnings for heroes
     outside training. The service loads the bundled model on startup
     ([ADR-013](DECISIONS.md#adr-013-ship-the-win-model-in-git)).
-    M4-13 adds recommendations after M3-3 and M3-4.
+    M4-13 serves recommendations separately from this prediction.
 - [ ] **M4-3** `api`: Live adapter for active matches and the SSE stream
   - Goal: `soulledger.service.live` follows one match, keeps its match state current, reports the
     data's delay, and falls back to Instant Matchup Mode if the match is lost.
@@ -352,17 +364,29 @@ builds, with the delay labeled.
     components, tier, slot, soul cost, activation and named enemy reasons.
     Show `+Win%` only with supported live next-item estimates.
   - Done when: a component test renders a recorded recommendation.
-  - Notes: Distinguish missing data from a draft needing no special purchases.
+  - Notes: Use [`POST /api/buy-plan`](ARCHITECTURE.md#hero-select-recommendations-m4-13).
+    Distinguish missing data from a draft needing no special purchases.
     Show the reason label and distinguish activated or triggered
     effects, including items with both. Allow an item without a counter tag.
+    Share one set of need labels with M4-11: the plan says "Control", "Gun",
+    "Mobile" and "Tank" where fit notes say "Crowd control", "Bullet damage",
+    "Mobility" and "High health". Explain skipped needs in plain words, such
+    as "Only Nurse Harrow heals, so no healing reduction is needed", and hide
+    `below_threshold` by default: a score against a threshold means nothing
+    to a player. Handle a 200 with `insufficient_evidence` as well as a 503.
+    A purchase built from a component gives no remaining cost.
+    The app's info-level logs do not appear under uvicorn's default logging.
 - [ ] **M4-11** `ui`: Community build panel with Build ID
   - Goal: browse builds without choosing a buy plan or entering opponents.
     Default to merit (win rate and popularity). Show copyable in-game Build ID,
     ability order and item path. Enemy fit and rationale are optional extras.
   - Done when: a component test renders a standalone ranking and optional fit.
-  - Notes: show the M3-4 caveat, the proven mark, sample size and out-of-date
+  - Notes: Use [`POST /api/builds`](ARCHITECTURE.md#hero-select-recommendations-m4-13).
+    Show the M3-4 caveat, the proven mark, sample size and out-of-date
     flags with each build. Mark unavailable items in the path. Keep the fit
     wording: no confirmed answer does not mean the build has none.
+    Use the same need labels as M4-10. Handle a 200 with `unavailable` or
+    `insufficient_evidence` as well as a 503.
 - [ ] **M4-12** `feature`: End-to-end live companion check
   - Goal: one command runs service and web app; a documented manual test in a real game for
     both modes.
@@ -370,16 +394,18 @@ builds, with the delay labeled.
   - Notes: in the manual test, compare the stream's game clock with the in-game clock to pin
     down the spectator delay (ADR-004). Check when spike alerts arrive and how
     many fire during a real live game.
-- [ ] **M4-13** `api`: Counter-item plan and ranked builds for Instant Matchup Mode
+- [x] **M4-13** `api`: Counter-item plan and ranked builds for Instant Matchup Mode
   - Goal: offer M3-3 and M3-4 independently alongside M4-2 predictions.
     Rank builds by their own merit by default (win rate and popularity).
     Enemy fit adds context when supplied. A hero alone suffices for builds.
   - Done when: endpoint tests cover each choice alone and both together,
     including named reasons, Build IDs and independent failure handling.
-  - Notes: supply M4-10 and M4-11. Reuse daily purchase history and
-    pre-match priors. Distinguish missing evidence from an empty plan.
-    Include relevant M3-1 tags and activation modes with recommendations.
-    The M3-1 change keeps `/api/items` unchanged.
+  - Notes: [Independent POST routes](ARCHITECTURE.md#hero-select-recommendations-m4-13)
+    supply M4-10 and M4-11. The plan reuses daily purchase history and
+    pre-match priors. Both routes include M3-1 tags and activation modes.
+    Both name heroes with [numeric balance changes](ARCHITECTURE.md#hero-evidence).
+    See [ADR-017](DECISIONS.md#adr-017-independent-hero-select-requests)
+    and [ADR-018](DECISIONS.md#adr-018-keep-reviewed-hero-traits-through-numeric-balance-changes).
 - [ ] **M4-14** `ui`: Live match finder
   - Goal: choose an active match or enter a match ID to open the live view.
   - Done when: component tests cover both paths and an unavailable match.

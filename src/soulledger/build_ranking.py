@@ -5,24 +5,29 @@ from collections import Counter
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 from math import sqrt
+from typing import Literal
 
 from soulledger.analytics import (
+    DAY,
     KNOWN_MAJOR_PATCH,
     Build,
     Filters,
     HeroBuildStats,
+    NoBuildStats,
     builds,
     hero_build_stats,
     latest_major_patch,
+    previous_window,
 )
-from soulledger.api import DeadlockAPIClient, DeadlockAPIError
+from soulledger.api import DeadlineExceeded, DeadlockAPIClient, DeadlockAPIError
 from soulledger.assets import GameAssets, property_number
-from soulledger.recommender import Tag, item_reasons
+from soulledger.recommender import Reason, Tag, item_reasons
 from soulledger.traits import CONTROL, CONTROL_GAPS, hero_traits
 
 CAVEAT = (
     "A build's win rate partly reflects who plays it. "
-    "It does not show that the build causes wins."
+    "It does not show that the build causes wins. "
+    "The record may include games played on earlier versions of the build."
 )
 
 # Evidence counts players, because one devoted player's games aren't independent.
@@ -103,6 +108,7 @@ class PathItem:
     item_id: int
     name: str
     available: bool
+    effects: tuple[Reason, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -169,6 +175,7 @@ class BuildRanking:
     builds: tuple[RankedBuild, ...]
     warnings: tuple[str, ...]
     summary: str
+    status: Literal["ready", "insufficient_evidence", "unavailable"]
     caveat: str = CAVEAT
 
 
@@ -235,7 +242,12 @@ def _path(build: Build, assets: GameAssets) -> tuple[PathSection, ...]:
         item = assets.items.by_id.get(item_id)
         if item is None:
             return PathItem(item_id, f"Unknown item {item_id}", False)
-        return PathItem(item_id, item.name, item.shopable)
+        effects = (
+            item_reasons(item_id, assets.item_effects.get(item_id, ()))
+            if item.shopable
+            else ()
+        )
+        return PathItem(item_id, item.name, item.shopable, effects)
 
     return tuple(
         PathSection(_section_name(s.name), s.optional, tuple(map(entry, s.item_ids)))
@@ -390,6 +402,14 @@ def _describe(row: HeroBuildStats, average: float, hero: str, value: float) -> s
     )
 
 
+def _age(seconds: float) -> str:
+    for duration, unit in ((DAY, "day"), (3600, "hour"), (60, "minute")):
+        if seconds >= duration:
+            count = int(seconds // duration)
+            return f"{count} {unit}{'s' if count != 1 else ''}"
+    return "less than a minute"
+
+
 def rank_builds(
     client: DeadlockAPIClient,
     hero_id: int,
@@ -404,19 +424,14 @@ def rank_builds(
     if hero is None:
         raise ValueError(f"Unknown hero {hero_id}")
     warnings = []
-    try:
-        major_patch = latest_major_patch(client)
-    except (DeadlockAPIError, ValueError):
-        major_patch = KNOWN_MAJOR_PATCH
-        warnings.append("Patch notes are unavailable. A newer major patch may exist.")
+    client.oldest_fallback_s = None
     window_start = filters.params()["min_unix_timestamp"]
-    if window_start < major_patch:
-        warnings.append(
-            f"Includes games played before the major patch on {_day(major_patch)}."
-        )
+    # The selected hero never influences fit. Surface a balance warning even
+    # when browsing without a roster.
+    hero_traits(assets, hero_id, warnings)
     reviewed = {}
     for key in dict.fromkeys(enemies):
-        traits = hero_traits(assets, key)
+        traits = hero_traits(assets, key, warnings)
         if traits is None:
             enemy = assets.heroes.by_id.get(key)
             warnings.append(
@@ -425,17 +440,39 @@ def rank_builds(
         else:
             reviewed[key] = traits
 
-    stats = hero_build_stats(client, [hero_id], filters=filters)
+    try:
+        stats = hero_build_stats(
+            client, [hero_id], filters=replace(filters, min_unix_timestamp=window_start)
+        )
+    except (DeadlockAPIError, OSError, ValueError) as exc:
+        # An explicit historical comparison must keep its exact dates.
+        saved = None
+        if filters == Filters():
+            saved = previous_window(
+                window_start,
+                lambda start: hero_build_stats(
+                    client, [hero_id], filters=Filters(start), cache_only=True
+                ),
+            )
+        if saved:
+            window_start, stats = saved
+        elif isinstance(exc, NoBuildStats) and (
+            not hero.selectable or filters != Filters()
+        ):
+            stats = []
+        else:
+            raise
     stats = [r for r in stats if r.hero_id == hero_id and r.matches]
     if not stats:
         return BuildRanking(
             hero_id,
             None,
             window_start,
-            major_patch,
+            KNOWN_MAJOR_PATCH,
             (),
             tuple(warnings),
             f"No community build for {hero.name} has enough recorded games.",
+            "insufficient_evidence",
         )
     games = sum(r.matches for r in stats)
     average = sum(r.wins for r in stats) / games
@@ -443,6 +480,7 @@ def rank_builds(
 
     chosen: list[tuple[HeroBuildStats, Build, list[int]]] = []
     failures = 0
+    cut_short = False
     # A build costs one lookup, so stop well short of a hero's full list.
     for row in stats[: limit * 4]:
         if len(chosen) == limit:
@@ -450,16 +488,19 @@ def rank_builds(
         try:
             found = builds(client, hero_id=hero_id, build_id=row.hero_build_id)
             failures = 0
+        except DeadlineExceeded:
+            warnings.append("Build lookups took too long, so the list is cut short.")
+            cut_short = True
+            break
         except ValueError:
             found, failures = [], 0
-        except DeadlockAPIError:
+        except (DeadlockAPIError, OSError):
             found, failures = [], failures + 1
         wanted = (hero_id, row.hero_build_id)
         build = next((b for b in found if (b.hero_id, b.hero_build_id) == wanted), None)
         if build is None:
             warnings.append(f"Build {row.hero_build_id} could not be read.")
             if failures == 2:
-                # Each failed lookup has already been retried for several seconds.
                 warnings.append("Build lookups are failing, so the list is cut short.")
                 break
             continue
@@ -470,6 +511,25 @@ def rank_builds(
         else:
             chosen.append((row, build, []))
 
+    # Spend the request budget on actual builds before optional patch notes.
+    try:
+        major_patch = latest_major_patch(client)
+    except (DeadlockAPIError, OSError, ValueError) as exc:
+        major_patch = KNOWN_MAJOR_PATCH
+        # The cut-short warning already says time ran out.
+        if not (cut_short and isinstance(exc, DeadlineExceeded)):
+            warnings.append(
+                "Patch notes are unavailable. A newer major patch may exist."
+            )
+    if window_start < major_patch:
+        warnings.append(
+            f"Includes games played before the major patch on {_day(major_patch)}."
+        )
+    if client.oldest_fallback_s is not None:
+        age = _age(client.oldest_fallback_s)
+        warnings.append(
+            f"Using saved ranking data. The oldest saved response is {age} old."
+        )
     ranked = []
     for row, build, copies in chosen:
         path = _path(build, assets)
@@ -509,7 +569,7 @@ def rank_builds(
         summary = f"None of the {hero.name} builds could be read. Try again later."
     elif proven:
         summary = (
-            f"{proven} of {len(ranked)} builds shown beat the {hero.name} average "
+            f"{proven} of {len(ranked)} builds shown beat the average for {hero.name} "
             "by a margin luck is unlikely to explain."
         )
     elif score(stats[0], average) > 0:
@@ -524,4 +584,5 @@ def rank_builds(
         tuple(ranked),
         tuple(warnings),
         summary,
+        "ready" if ranked else "unavailable",
     )

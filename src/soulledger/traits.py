@@ -1,5 +1,8 @@
 """Reviewed signature abilities and draft tendencies, never a live build inference."""
 
+import hashlib
+import json
+import re
 from dataclasses import dataclass
 
 from soulledger.assets import Ability, GameAssets, kit_version, property_number
@@ -9,7 +12,8 @@ from soulledger.recommender import Tag
 @dataclass(frozen=True)
 class Review:
     name: str
-    version: str
+    version: str  # Full kit, including numbers.
+    mechanics: str  # Same structure and rule evidence after balance edits.
     damage: str
     additions: tuple[str, ...]
     games: int
@@ -22,6 +26,7 @@ REVIEWS = {
     1: Review(
         "Infernus",
         "fd6b0d0700688f65",
+        "a7f145ffa3789924",
         "Spirit",
         ("Mobile",),
         29,
@@ -31,6 +36,7 @@ REVIEWS = {
     2: Review(
         "Seven",
         "b98946d8e2db4ba8",
+        "0adb5eef756d696e",
         "Spirit",
         (),
         24,
@@ -40,6 +46,7 @@ REVIEWS = {
     3: Review(
         "Vindicta",
         "9b9c6459a2f32d81",
+        "79c9ac09db3d8410",
         "Mixed",
         (),
         21,
@@ -49,6 +56,7 @@ REVIEWS = {
     4: Review(
         "Lady Geist",
         "bbe16ce94ac43aab",
+        "116674c67bd0a5ee",
         "Spirit",
         (),
         31,
@@ -58,6 +66,7 @@ REVIEWS = {
     6: Review(
         "Abrams",
         "b29b6a46cc48781f",
+        "e1829e9f55e7d8a1",
         "Melee",
         ("Tank",),
         27,
@@ -67,6 +76,7 @@ REVIEWS = {
     7: Review(
         "Wraith",
         "50eabaf2c1779059",
+        "09db0bcaba4f2c47",
         "Gun",
         ("Mobile",),
         24,
@@ -76,6 +86,7 @@ REVIEWS = {
     8: Review(
         "McGinnis",
         "9f7434ec8d81d4ea",
+        "7716fcd91afa781f",
         "Spirit",
         (),
         21,
@@ -85,6 +96,7 @@ REVIEWS = {
     10: Review(
         "Paradox",
         "9c3eb3017d0d342f",
+        "092f9ab1a4c71edb",
         "Mixed",
         (),
         25,
@@ -94,6 +106,7 @@ REVIEWS = {
     11: Review(
         "Dynamo",
         "ba999e029a53c3dc",
+        "38f907213825418c",
         "Mixed",
         (),
         22,
@@ -103,6 +116,7 @@ REVIEWS = {
     12: Review(
         "Kelvin",
         "92a26209c81e1d0b",
+        "e402c1a2a3bc51d6",
         "Mixed",
         (),
         26,
@@ -112,6 +126,7 @@ REVIEWS = {
     13: Review(
         "Haze",
         "d49c0f2da2b56055",
+        "a784479f03b81b8f",
         "Gun",
         (),
         23,
@@ -121,6 +136,7 @@ REVIEWS = {
     14: Review(
         "Holliday",
         "34d11553b29515f8",
+        "f802759099a8a838",
         "Gun",
         (),
         23,
@@ -130,6 +146,7 @@ REVIEWS = {
     15: Review(
         "Bebop",
         "c76c818986ecb456",
+        "49cbcde3ed1b69c1",
         "Spirit",
         (),
         22,
@@ -139,6 +156,7 @@ REVIEWS = {
     16: Review(
         "Calico",
         "6516e61f6523e695",
+        "41edc6435678c2c0",
         "Mixed",
         ("Mobile",),
         26,
@@ -148,6 +166,7 @@ REVIEWS = {
     17: Review(
         "Grey Talon",
         "ec68286bc310399c",
+        "1733ef60b5f5d1a4",
         "Spirit",
         (),
         23,
@@ -157,6 +176,7 @@ REVIEWS = {
     18: Review(
         "Mo & Krill",
         "e957d58cd6b99098",
+        "e5e30636d073ec35",
         "Spirit",
         ("Tank",),
         24,
@@ -166,6 +186,7 @@ REVIEWS = {
     19: Review(
         "Shiv",
         "b544391a0969929e",
+        "664d83f600728ad6",
         "Spirit",
         ("Tank", "Mobile"),
         27,
@@ -175,6 +196,7 @@ REVIEWS = {
     20: Review(
         "Ivy",
         "cfc294ab99ed3bb6",
+        "85b9ca60d2e364d8",
         "Mixed",
         (),
         22,
@@ -184,6 +206,7 @@ REVIEWS = {
     25: Review(
         "Warden",
         "0542963a19e8d8c5",
+        "f5c2f5cb3dc4e5a1",
         "Mixed",
         ("Tank",),
         27,
@@ -193,6 +216,7 @@ REVIEWS = {
     27: Review(
         "Yamato",
         "4a77e6d159f71ffd",
+        "3fb65b296d616608",
         "Spirit",
         ("Mobile",),
         22,
@@ -202,6 +226,7 @@ REVIEWS = {
     31: Review(
         "Lash",
         "5e96f5c264e9ae07",
+        "f528ccfaf30f7455",
         "Spirit",
         ("Mobile",),
         27,
@@ -211,6 +236,7 @@ REVIEWS = {
     35: Review(
         "Viscous",
         "48194b5c7100de52",
+        "0006ceb3245c9137",
         "Mixed",
         ("Tank",),
         21,
@@ -220,6 +246,7 @@ REVIEWS = {
     50: Review(
         "Pocket",
         "1ddcb4480faf697c",
+        "4c2ab031a04bd17a",
         "Spirit",
         ("Mobile",),
         24,
@@ -229,6 +256,7 @@ REVIEWS = {
     52: Review(
         "Mirage",
         "f41e64ca7e1a2071",
+        "d7908851133ed7ee",
         "Mixed",
         ("Mobile",),
         30,
@@ -238,6 +266,7 @@ REVIEWS = {
     58: Review(
         "Vyper",
         "b4f71626213865ab",
+        "b640fac6426e13b1",
         "Gun",
         ("Mobile",),
         31,
@@ -247,6 +276,7 @@ REVIEWS = {
     60: Review(
         "Sinclair",
         "7cf62a3d39e7ee13",
+        "e396af398a2be5e0",
         "Spirit",
         ("Mobile",),
         25,
@@ -256,6 +286,7 @@ REVIEWS = {
     63: Review(
         "Mina",
         "b81659e32134c34e",
+        "0d64c4b2ddb0a4e1",
         "Spirit",
         ("Mobile",),
         28,
@@ -265,6 +296,7 @@ REVIEWS = {
     64: Review(
         "Drifter",
         "a52c6e9ce1a2e11b",
+        "e96cfc9fc4c72d97",
         "Mixed",
         ("Mobile",),
         28,
@@ -274,6 +306,7 @@ REVIEWS = {
     65: Review(
         "Venator",
         "43beb30e3c597610",
+        "3b556ec234e76f2e",
         "Gun",
         (),
         29,
@@ -283,6 +316,7 @@ REVIEWS = {
     66: Review(
         "Victor",
         "38dd4d57a34b61c3",
+        "b036e144a8071538",
         "Spirit",
         ("Tank",),
         24,
@@ -292,6 +326,7 @@ REVIEWS = {
     67: Review(
         "Paige",
         "218d41f48c06c85c",
+        "0a5ad6737c9d6e64",
         "Mixed",
         (),
         26,
@@ -301,6 +336,7 @@ REVIEWS = {
     69: Review(
         "The Doorman",
         "103f606b8a5017bb",
+        "9c7e6a4179b3b724",
         "Spirit",
         (),
         25,
@@ -310,6 +346,7 @@ REVIEWS = {
     72: Review(
         "Billy",
         "50a779cf4a52f91d",
+        "cbc6c621930722fb",
         "Melee",
         (),
         26,
@@ -319,6 +356,7 @@ REVIEWS = {
     76: Review(
         "Graves",
         "340af8748d2982bd",
+        "b91dd91334acf567",
         "Spirit",
         (),
         27,
@@ -328,6 +366,7 @@ REVIEWS = {
     77: Review(
         "Apollo",
         "90fcae79f9dc9ccb",
+        "633879035c862cbd",
         "Spirit",
         ("Mobile",),
         27,
@@ -337,6 +376,7 @@ REVIEWS = {
     78: Review(
         "Deadman Danny",
         "c899c3f146c80894",
+        "f12e9cefd048146b",
         "Mixed",
         (),
         23,
@@ -346,6 +386,7 @@ REVIEWS = {
     79: Review(
         "Rem",
         "9a19c82e4f38a3f3",
+        "deb1806bdc0ce16a",
         "Mixed",
         (),
         23,
@@ -355,6 +396,7 @@ REVIEWS = {
     80: Review(
         "Silver",
         "4d7daf52759b8c0f",
+        "6fc8326296b0621a",
         "Gun",
         ("Tank",),
         24,
@@ -364,6 +406,7 @@ REVIEWS = {
     81: Review(
         "Celeste",
         "8033a05d681d4978",
+        "4ff34550f3310ba5",
         "Spirit",
         (),
         28,
@@ -373,6 +416,7 @@ REVIEWS = {
     84: Review(
         "Rat King",
         "2ec7c46a3fb5f992",
+        "0c9e16c1f81a6f56",
         "Gun",
         ("Tank",),
         28,
@@ -382,6 +426,7 @@ REVIEWS = {
     85: Review(
         "Solomon",
         "b91532eea85f3608",
+        "a80081327c059f6d",
         "Spirit",
         (),
         25,
@@ -391,6 +436,7 @@ REVIEWS = {
     86: Review(
         "Violet",
         "13594b27fd8348be",
+        "02daad259ba7001e",
         "Spirit",
         (),
         21,
@@ -400,6 +446,7 @@ REVIEWS = {
     87: Review(
         "Nurse Harrow",
         "5b072038d492ad62",
+        "503476188fd4b8b9",
         "Mixed",
         (),
         31,
@@ -409,6 +456,7 @@ REVIEWS = {
     88: Review(
         "Baba",
         "5b484ad88ddcb86d",
+        "08c0e1d7c10f68ea",
         "Spirit",
         ("Mobile",),
         27,
@@ -523,18 +571,86 @@ def evidence(kit: tuple[Ability, ...]) -> dict[str, str]:
     return result
 
 
-def hero_traits(assets: GameAssets, hero_id: int) -> frozenset[str] | None:
+# Compare scalar properties and standalone tooltip numbers only. A number
+# embedded in an identifier, a new unit or an unfamiliar format stays literal.
+_NUMBER = re.compile(
+    r"(?<![\w.])([+-]?)([0-9]+(?:\.[0-9]+)?|\.[0-9]+)([ms%]?)(?!\w|\.[0-9])"
+)
+
+
+def _magnitude(match: re.Match, *, duration: bool) -> tuple:
+    sign, digits, unit = match.groups()
+    value = float(digits)
+    # Keep zero and direction distinct. A zero may switch off a mechanic.
+    if value == 0:
+        return (match[0],)
+    # Control, stealth, flight and healing rules often check only presence.
+    # Protect the shortest reviewed lift (0.2s) and the brief/full stun
+    # boundary (0.75s).
+    if duration and unit in ("", "s"):
+        if value < 0.2:
+            return (match[0],)
+        return (sign, unit, "brief" if value < 0.75 else "full")
+    return (sign, unit)
+
+
+def _wording(text: str, timed: bool) -> list:
+    parts = []
+    end = 0
+    for match in _NUMBER.finditer(text):
+        parts.extend((text[end : match.start()], _magnitude(match, duration=timed)))
+        end = match.end()
+    return [*parts, text[end:]]
+
+
+def mechanics_version(kit: tuple[Ability, ...]) -> str:
+    """Pin each ability's rules and structure independently of balance values."""
+    rows = []
+    for ability in kit:
+        rules = evidence((ability,))
+        timed = bool(TIMED & rules.keys())
+        properties = {}
+        for key, raw in ability.properties.items():
+            value = _NUMBER.fullmatch(raw)
+            if not value:
+                properties[key] = raw
+            elif (
+                key == "AbilityCooldownBetweenCharge"
+                and not value[3]
+                and (float(raw) == -1 or float(raw) >= 0)
+            ):
+                # The API uses both -1 and 0 for this timing field.
+                properties[key] = ("charge delay",)
+            else:
+                duration = timed and key.endswith(("Duration", "Time"))
+                properties[key] = _magnitude(value, duration=duration)
+        rows.append(
+            (
+                ability.key,
+                ability.name,
+                _wording(ability.text, timed),
+                properties,
+                rules,
+            )
+        )
+    return hashlib.sha256(json.dumps(rows, sort_keys=True).encode()).hexdigest()[:16]
+
+
+def hero_traits(
+    assets: GameAssets, hero_id: int, warnings: list[str] | None = None
+) -> frozenset[str] | None:
     hero = assets.heroes.by_id.get(hero_id)
     review = REVIEWS.get(hero_id)
     kit = assets.kits.get(hero_id, ())
-    if (
-        not hero
-        or not review
-        or hero.name != review.name
-        or len(kit) != 4
-        or kit_version(kit) != review.version
-    ):
+    if not hero or not review or hero.name != review.name or len(kit) != 4:
         return None
+    if kit_version(kit) != review.version:
+        if mechanics_version(kit) != review.mechanics:
+            return None
+        if warnings is not None:
+            warnings.append(
+                f"Numbers for {hero.name} changed since the review. Advice may be slightly off."
+            )
     return frozenset([review.damage, *review.additions, *evidence(kit)])
 
 
@@ -564,6 +680,9 @@ CONTROL = {
     "Banish",
     "Disarm",
 } | SECONDARY_CONTROL
+# Effects whose rules pass at any positive duration, so a near-zero one would
+# keep the trait while removing the effect.
+TIMED = CONTROL | {"Stealth", "Flight", "Healing"}
 # Heroes whose control a protection misses. The trigger lists on these pages decide,
 # read December 19, 2026 and recorded in docs/INTERACTIONS.md:
 # https://deadlock.wiki/Debuff_Reducer, https://deadlock.wiki/Reactive_Barrier,
