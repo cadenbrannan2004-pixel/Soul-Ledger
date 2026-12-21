@@ -110,9 +110,9 @@ API to fetch matchup and synergy data. If that fails, retry when the API recover
 ### Get a buy plan or browse builds
 
 Pick your hero and choose **Browse builds** to copy a Build ID or inspect
-the ability order and item path. With six enemies picked, **Check enemy fit**
+the ability order and item path. With six enemies picked, **Enemy fit**
 adds matchup notes without changing the order. For counter purchases, fill
-both teams and choose **View matchup** then **Show buy plan**. You can open
+both teams and choose **View matchup** then **Buy plan**. You can open
 either panel or both and retry each independently.
 
 From the API, send the same draft as for a prediction to get optional

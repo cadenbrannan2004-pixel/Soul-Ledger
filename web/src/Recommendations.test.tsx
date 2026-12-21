@@ -7,6 +7,7 @@ import {
   within,
 } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
+import { BuildId } from "./BuildId";
 import App from "./App";
 import { BuyPlan, CommunityBuilds } from "./Recommendations";
 import { Results } from "./Results";
@@ -34,6 +35,7 @@ function responses(...values: unknown[]) {
 }
 afterEach(() => {
   cleanup();
+  vi.useRealTimers();
   vi.unstubAllGlobals();
 });
 
@@ -53,17 +55,19 @@ test("one hero opens standalone builds in rank order, with copy and path", async
   expect(JSON.parse(String(fetch.mock.calls[1][1]?.body))).toEqual({
     hero_id: 13,
   });
-  expect(screen.queryByText("Check enemy fit")).toBeNull();
+  expect(screen.queryByText("Enemy fit")).toBeNull();
   const [first, second] = screen.getAllByRole("article");
   const card = within(first);
   card.getByText("Old");
   card.getByText(/Proven/);
-  card.getByText(/57.6% wins · 102,312 games · 32,571 players/);
+  card.getByText(
+    /Won 57.6% of 102,312 games across 32,571 players, 2.5 points above the 55.1% average/,
+  );
   within(second).getByText("262104");
   fireEvent.click(card.getByRole("button", { name: "Copy Build ID 951864" }));
   await card.findByText("Copied");
   expect(writeText).toHaveBeenCalledWith("951864");
-  fireEvent.click(card.getByText("Ability order & item path"));
+  screen.getByText(/Hero average with community builds · 55.1% wins/);
   card.getByText(/Unlock Fixation → Fixation \+1 AP/);
   card.getByText("Extra Spirit");
 });
@@ -76,9 +80,11 @@ test("enemy fit adds the six opponents without changing rank", async () => {
   render(<CommunityBuilds heroId={13} enemies={draft.enemy_team} />);
   await screen.findByText("951864");
   expect(screen.queryByText("High health")).toBeNull();
-  fireEvent.click(screen.getByText("Check enemy fit"));
+  fireEvent.click(screen.getByText("Enemy fit"));
   await screen.findByText("High health");
-  screen.getByText(/from Victor, Mo & Krill, Abrams:/);
+  screen.getByText(
+    /from Victor, Mo & Krill, Abrams — answered in this build by/,
+  );
   expect(JSON.parse(String(fetch.mock.calls[1][1]?.body))).toEqual({
     hero_id: 13,
     enemy_team: draft.enemy_team,
@@ -104,12 +110,16 @@ test("a failed plan retries alone and shows the recorded purchases", async () =>
     plan,
   );
   render(<Results draft={draft} heroes={heroes} onEdit={() => {}} />);
-  fireEvent.click(screen.getByText("Show buy plan"));
-  await screen.findByText("History unavailable");
-  fireEvent.click(screen.getByText("Browse builds"));
+  fireEvent.click(screen.getByRole("button", { name: "Buy plan" }));
+  const error = await screen.findByText("History unavailable");
+  expect(
+    screen.getByText("Who Counters You").compareDocumentPosition(error) &
+      Node.DOCUMENT_POSITION_FOLLOWING,
+  ).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Community builds" }));
   await screen.findByText("951864");
   screen.getByText("52.6%");
-  fireEvent.click(screen.getByText("Retry"));
+  fireEvent.click(screen.getByText("Retry buy plan"));
   await screen.findByText("Toxic Bullets");
   expect(fetch.mock.calls.map(([path]) => path)).toEqual([
     "/api/matchup",
@@ -141,7 +151,7 @@ test.each(["insufficient_evidence", "no_special_purchases"])(
     responses({ ...plan, purchases: [], skipped: [], summary, status });
     render(<BuyPlan draft={draft} heroes={heroes} />);
     await screen.findByText(summary);
-    expect(!!screen.queryByText("Retry")).toBe(
+    expect(!!screen.queryByText("Retry buy plan")).toBe(
       status === "insufficient_evidence",
     );
   },
@@ -163,9 +173,9 @@ test.each(["insufficient_evidence", "unavailable"])(
     render(<CommunityBuilds heroId={13} />);
     await screen.findByText("No builds today.");
     screen.getByText("Using saved data.");
-    fireEvent.click(screen.getByText("Retry"));
+    fireEvent.click(screen.getByText("Retry builds"));
     await screen.findByText("Try later.");
-    fireEvent.click(screen.getByText("Retry"));
+    fireEvent.click(screen.getByText("Retry builds"));
     await screen.findByText("951864");
   },
 );
@@ -213,13 +223,16 @@ test("an unavailable item and unconfirmed fit stay visible without cutoffs", asy
     unanswered: [6],
     text: "Healing from Abrams: No confirmed answer to Abrams (looked for 20% healing reduction).",
   };
-  responses(ranking, { ...ranking, builds: [{ ...build, fit: [note] }] });
+  responses(
+    { ...ranking, builds: [build] },
+    { ...ranking, builds: [{ ...build, fit: [note] }] },
+  );
   render(<CommunityBuilds heroId={13} enemies={draft.enemy_team} />);
   await screen.findByText("951864");
-  fireEvent.click(screen.getByText("Check enemy fit"));
+  fireEvent.click(screen.getByText("Enemy fit"));
   await screen.findByText(/No confirmed answer to Abrams\.$/);
   screen.getByText(/may still have one/);
-  fireEvent.click(screen.getByText("Ability order & item path"));
+
   screen.getByText("(unavailable)");
 });
 
@@ -243,4 +256,69 @@ test("mixed and untagged purchases keep activation and separate cost advice", as
   within(mixed).getByText("Triggered");
   within(mixed).getByText(/Buy separately at full price/);
   within(untagged).getByText("Always on");
+});
+
+test("fit retries independently and survives equivalent rosters and toggling", async () => {
+  const fetch = responses(
+    ranking,
+    Response.json({ detail: "Fit unavailable" }, { status: 503 }),
+    { ...ranking, builds: [ranking.builds[1], { ...ranking.builds[0], fit }] },
+  );
+  const view = render(
+    <CommunityBuilds heroId={13} enemies={draft.enemy_team} />,
+  );
+  const toggle = await screen.findByRole("button", { name: "Enemy fit" });
+  fireEvent.click(toggle);
+  screen.getByText("Checking enemy fit…");
+  screen.getByText("951864");
+  fireEvent.click(await screen.findByText("Retry enemy fit"));
+  screen.getByText("951864");
+  await screen.findByText(
+    /Lady Geist \(after an upgrade\).*Indomitable \(not Dynamo\)/,
+  );
+  view.rerender(
+    <CommunityBuilds heroId={13} enemies={[...draft.enemy_team]} />,
+  );
+  within(screen.getAllByRole("article")[0]).getByText("High health");
+  fireEvent.click(toggle);
+  expect(toggle.getAttribute("aria-pressed")).toBe("false");
+  expect(screen.queryByText("High health")).toBeNull();
+  screen.getByText("951864");
+  fireEvent.click(toggle);
+  screen.getByText("High health");
+  expect(fetch).toHaveBeenCalledTimes(3);
+});
+
+test("copy feedback resets after a pause and on ID changes", async () => {
+  vi.useFakeTimers();
+  vi.stubGlobal("navigator", {
+    clipboard: { writeText: vi.fn().mockResolvedValue(undefined) },
+  });
+  const view = render(<BuildId id={42} />);
+  const copy = async () => {
+    await act(async () => {
+      fireEvent.click(screen.getByText("Copy ID"));
+    });
+    screen.getByText("Copied");
+  };
+  await copy();
+  act(() => vi.advanceTimersByTime(3000));
+  expect(screen.queryByText("Copied")).toBeNull();
+  await copy();
+  view.rerender(<BuildId id={43} />);
+  expect(screen.queryByText("Copied")).toBeNull();
+  expect(vi.getTimerCount()).toBe(0);
+});
+
+test("a plan without purchases groups minor threats and accounts for several enemies", async () => {
+  responses({
+    ...plan,
+    purchases: [],
+    status: "no_special_purchases",
+    skipped: [{ ...plan.skipped[0], enemy_ids: [6, 11] }],
+  });
+  render(<BuyPlan draft={draft} heroes={heroes} />);
+  fireEvent.click(await screen.findByText("Threats considered"));
+  screen.getByText(/These enemies/);
+  expect(screen.queryByText("Other threats considered")).toBeNull();
 });

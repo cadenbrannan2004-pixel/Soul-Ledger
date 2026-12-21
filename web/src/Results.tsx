@@ -1,4 +1,5 @@
 import { Button } from "@base-ui/react/button";
+import { Toggle } from "@base-ui/react/toggle";
 import { useEffect, useRef, useState } from "react";
 import { useMatchup } from "./api";
 import { BuyPlan, CommunityBuilds } from "./Recommendations";
@@ -114,27 +115,11 @@ export function Results({
   return (
     <main className="setup results">
       <PlayerHeading player={player} onEdit={onEdit} />
-      <div className="actions">
-        <Button aria-expanded={plan} onClick={() => setPlan(!plan)}>
-          {plan ? "Hide buy plan" : "Show buy plan"}
-        </Button>
-        <Button aria-expanded={builds} onClick={() => setBuilds(!builds)}>
-          {builds ? "Hide builds" : "Browse builds"}
-        </Button>
-      </div>
-      {(plan || builds) && (
-        <div className="suggestions">
-          {plan && <BuyPlan draft={draft} heroes={heroes} />}
-          {builds && (
-            <CommunityBuilds heroId={player.id} enemies={draft.enemy_team} />
-          )}
-        </div>
-      )}
       <div role="status" className={data ? "srOnly" : "panel notice"}>
         {data
           ? `Your team has a ${percent(data.win_probability)} win probability. Six threats ranked for ${player.name}.`
           : (error ?? "Calculating matchup…")}
-        {error && <Button onClick={retry}>Retry</Button>}
+        {error && <Button onClick={retry}>Retry matchup</Button>}
       </div>
       {data && (
         <div className="predictions">
@@ -165,6 +150,22 @@ export function Results({
               })}
             </ol>
           </section>
+        </div>
+      )}
+      <div className="actions">
+        <Toggle pressed={plan} onPressedChange={setPlan}>
+          Buy plan
+        </Toggle>
+        <Toggle pressed={builds} onPressedChange={setBuilds}>
+          Community builds
+        </Toggle>
+      </div>
+      {(plan || builds) && (
+        <div className="suggestions">
+          {plan && <BuyPlan draft={draft} heroes={heroes} />}
+          {builds && (
+            <CommunityBuilds heroId={player.id} enemies={draft.enemy_team} />
+          )}
         </div>
       )}
     </main>

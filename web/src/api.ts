@@ -35,11 +35,14 @@ async function request<T>(
 
 type Load<T> = { data: T; error?: never } | { data?: never; error?: string };
 
-function useRequest<T>(load: (signal: AbortSignal) => Promise<T>) {
+function useRequest<T>(
+  load: (signal: AbortSignal) => Promise<T>,
+  enabled = true,
+) {
   const [state, setState] = useState<Load<T> & { load: typeof load }>();
   const current = state?.load === load ? state : undefined;
   useEffect(() => {
-    if (current) return;
+    if (!enabled || current) return;
     const controller = new AbortController();
     const { signal } = controller;
     // The service can wait up to 14 seconds for community builds.
@@ -66,7 +69,7 @@ function useRequest<T>(load: (signal: AbortSignal) => Promise<T>) {
       clearTimeout(timer);
       controller.abort();
     };
-  }, [load, current]);
+  }, [load, current, enabled]);
   return {
     data: current?.data,
     error: current?.error,
@@ -110,15 +113,16 @@ export function useBuyPlan(draft: Draft) {
   );
 }
 
-export function useBuilds(hero_id: number, enemy_team?: number[]) {
-  return useRequest(
-    useCallback(
-      (signal: AbortSignal) =>
-        request<components["schemas"]["BuildRanking"]>("/api/builds", signal, {
-          hero_id,
-          enemy_team,
-        }),
-      [hero_id, enemy_team],
-    ),
+export function useBuilds(hero_id: number, enemies?: number[], enabled = true) {
+  // Recreating an equivalent roster must not invalidate completed fit notes.
+  const roster = enemies?.join(",");
+  const load = useCallback(
+    (signal: AbortSignal) =>
+      request<components["schemas"]["BuildRanking"]>("/api/builds", signal, {
+        hero_id,
+        enemy_team: roster?.split(",").map(Number),
+      }),
+    [hero_id, roster],
   );
+  return useRequest(load, enabled);
 }

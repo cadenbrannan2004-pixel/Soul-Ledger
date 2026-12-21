@@ -1,5 +1,6 @@
 import { Button } from "@base-ui/react/button";
 import { Collapsible } from "@base-ui/react/collapsible";
+import { Toggle } from "@base-ui/react/toggle";
 import { useState } from "react";
 import { useBuilds, useBuyPlan } from "./api";
 import { BuildId } from "./BuildId";
@@ -24,11 +25,13 @@ const activation = {
 };
 
 function Feedback({
+  panel,
   data,
   error,
   retry,
   loading,
 }: {
+  panel: string;
   data?: Schema["BuyPlan"] | Schema["BuildRanking"];
   error?: string;
   retry: () => void;
@@ -41,13 +44,19 @@ function Feedback({
     !!data?.warnings.length;
   return (
     <>
-      <p role="status">{data?.summary ?? error ?? loading}</p>
+      <p role="status">
+        {data
+          ? panel === "enemy fit" && data.status === "ready"
+            ? "Enemy fit loaded."
+            : data.summary
+          : (error ?? loading)}
+      </p>
       {data?.warnings.map((warning, i) => (
         <p key={i} className="warning">
           {warning}
         </p>
       ))}
-      {retryable && <Button onClick={retry}>Retry</Button>}
+      {retryable && <Button onClick={retry}>Retry {panel}</Button>}
     </>
   );
 }
@@ -113,7 +122,9 @@ export function BuyPlan({ draft, heroes }: { draft: Draft; heroes: Hero[] }) {
         ? "Other purchases take priority."
         : s.reason === "no_supported_item"
           ? "No reliable counter item found."
-          : "This threat alone doesn’t call for a special purchase.";
+          : s.enemy_ids.length > 1
+            ? "These enemies don’t pose enough of a threat to justify a special purchase."
+            : "This threat alone doesn’t call for a special purchase.";
     return (
       <p key={s.need}>
         <b>
@@ -127,16 +138,29 @@ export function BuyPlan({ draft, heroes }: { draft: Draft; heroes: Hero[] }) {
   return (
     <section className="panel recommendations">
       <h2>Buy plan</h2>
-      <Feedback {...request} loading="Checking counter items…" />
+      <Feedback
+        panel="buy plan"
+        {...request}
+        loading="Checking counter items…"
+      />
       {request.data?.purchases.map((entry) => (
         <Purchase key={entry.item.id} entry={entry} />
       ))}
-      {skipped.filter((s) => s.reason !== "below_threshold").map(explain)}
-      {minor.length > 0 && (
-        <Collapsible.Root>
-          <Collapsible.Trigger>Other threats considered</Collapsible.Trigger>
-          <Collapsible.Panel>{minor.map(explain)}</Collapsible.Panel>
-        </Collapsible.Root>
+      {skipped.length > 0 && (
+        <section className="skipped">
+          <h3>Skipped purchases</h3>
+          {skipped.filter((s) => s.reason !== "below_threshold").map(explain)}
+          {minor.length > 0 && (
+            <Collapsible.Root>
+              <Collapsible.Trigger>
+                {request.data?.purchases.length
+                  ? "Other threats considered"
+                  : "Threats considered"}
+              </Collapsible.Trigger>
+              <Collapsible.Panel>{minor.map(explain)}</Collapsible.Panel>
+            </Collapsible.Root>
+          )}
+        </section>
       )}
     </section>
   );
@@ -149,7 +173,7 @@ function Build({
 }: {
   build: Schema["RankedBuild"];
   old: boolean;
-  fit: boolean;
+  fit?: Schema["FitNote"][];
 }) {
   const { ability_order, item_path } = build;
   return (
@@ -158,9 +182,7 @@ function Build({
       <BuildId id={build.build_id} />
       <p>
         {build.proven && <b className="up">Proven · </b>}
-        {(100 * build.win_rate).toFixed(1)}% wins ·{" "}
-        {build.matches.toLocaleString("en-US")} games ·{" "}
-        {build.players.toLocaleString("en-US")} players
+        {build.reason.replace(/, a cautious lead of .*$/, ".")}
       </p>
       {old && <span className="tag">Old</span>}
       {build.outdated.map((note) => (
@@ -169,17 +191,21 @@ function Build({
       {fit && (
         <div className="fit">
           <small>Enemy fit</small>
-          {build.fit.length === 0 && <p>No matchup notes available.</p>}
-          {build.fit.map((note) => (
+          {fit.length === 0 && <p>No matchup notes available.</p>}
+          {fit.map((note) => (
             <p key={note.need}>
               <b>{needLabel(note.need)}</b>
               {/* Keep the API’s target and upgrade notes, omit numeric cutoffs. */}
               {note.text
                 .slice(note.need.length)
+                .replace(
+                  /: (?!No confirmed answer)/,
+                  " — answered in this build by ",
+                )
                 .replace(/ \(looked for .*?\)\.$/, ".")}
             </p>
           ))}
-          {build.fit.some((n) => n.unanswered.length > 0) && (
+          {fit.some((n) => n.unanswered.length > 0) && (
             <p>
               No confirmed answer means we couldn’t verify one. The build may
               still have one.
@@ -187,37 +213,33 @@ function Build({
           )}
         </div>
       )}
-      <Collapsible.Root>
-        <Collapsible.Trigger>Ability order &amp; item path</Collapsible.Trigger>
-        <Collapsible.Panel>
-          <small>Ability order</small>
-          <p>
-            {ability_order
-              .map((a) =>
-                a.unlock ? "Unlock " + a.name : a.name + " +" + a.cost + " AP",
-              )
-              .join(" → ") || "No ability order listed."}
-          </p>
-          <small>Item path</small>
-          {!item_path.length && <p>No items listed.</p>}
-          {item_path.map((section, i) => (
-            <p key={i}>
-              <b>
-                {section.name} {section.optional && "(optional)"}
-              </b>{" "}
-              {section.items.map((item, j) => (
-                <span key={j}>
-                  {j > 0 && " → "}
-                  {item.name}
-                  {!item.available && (
-                    <strong className="down"> (unavailable)</strong>
-                  )}
-                </span>
-              ))}
-            </p>
+
+      <small>Ability order</small>
+      <p>
+        {ability_order
+          .map((a) =>
+            a.unlock ? "Unlock " + a.name : a.name + " +" + a.cost + " AP",
+          )
+          .join(" → ") || "No ability order listed."}
+      </p>
+      <small>Item path</small>
+      {!item_path.length && <p>No items listed.</p>}
+      {item_path.map((section, i) => (
+        <p key={i} className="pathSection">
+          <b>
+            {section.name} {section.optional && "(optional)"}
+          </b>{" "}
+          {section.items.map((item, j) => (
+            <span key={j}>
+              {j > 0 && " · "}
+              {item.name}
+              {!item.available && (
+                <strong className="down"> (unavailable)</strong>
+              )}
+            </span>
           ))}
-        </Collapsible.Panel>
-      </Collapsible.Root>
+        </p>
+      ))}
     </article>
   );
 }
@@ -230,34 +252,52 @@ export function CommunityBuilds({
   enemies?: number[];
 }) {
   const [fit, setFit] = useState(false);
-  const request = useBuilds(heroId, fit ? enemies : undefined);
+  const request = useBuilds(heroId);
   const ranking = request.data;
+  const showFit = fit && !!enemies && !!ranking?.builds.length;
+  const matchup = useBuilds(heroId, enemies, showFit);
   return (
     <section className="panel recommendations">
       <h2>Community builds</h2>
       <p>Ranked by win rate and player count.</p>
-      {enemies && (
-        <Button aria-pressed={fit} onClick={() => setFit(!fit)}>
-          {fit ? "Hide enemy fit" : "Check enemy fit"}
-        </Button>
-      )}
       <Feedback
+        panel="builds"
         {...request}
-        loading={
-          fit
-            ? "Checking enemy fit…"
-            : "Loading builds… This can take a few seconds."
-        }
+        loading="Loading builds… This can take a few seconds."
       />
       {ranking && ranking.builds.length > 0 && (
         <>
+          {ranking.average_win_rate !== null && (
+            <p>
+              Hero average with community builds ·{" "}
+              {(ranking.average_win_rate * 100).toFixed(1)}% wins
+            </p>
+          )}
+          {enemies && (
+            <Toggle pressed={fit} onPressedChange={setFit}>
+              Enemy fit
+            </Toggle>
+          )}
+          {showFit && (
+            <Feedback
+              panel="enemy fit"
+              {...matchup}
+              loading="Checking enemy fit…"
+            />
+          )}
           <p>{ranking.caveat}</p>
           {ranking.builds.map((build) => (
             <Build
               key={build.build_id}
               build={build}
               old={build.last_updated < ranking.major_patch}
-              fit={fit}
+              fit={
+                showFit && matchup.data?.status === "ready"
+                  ? (matchup.data.builds.find(
+                      (entry) => entry.build_id === build.build_id,
+                    )?.fit ?? [])
+                  : undefined
+              }
             />
           ))}
         </>

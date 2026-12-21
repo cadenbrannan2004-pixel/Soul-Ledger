@@ -155,9 +155,10 @@ test("posts the draft, shows factors, points and all threats in server order by 
     expect(Boolean(within(row).queryByText("Counters you"))).toBe(i === 1);
   });
   expect(
-    screen.queryByText(
-      /Scoreboard|Community builds|Item recommendations|behind|Power spike/i,
-    ),
+    screen.queryByRole("heading", { name: "Community builds" }),
+  ).toBeNull();
+  expect(
+    screen.queryByText(/Scoreboard|Item recommendations|behind|Power spike/i),
   ).toBeNull();
 });
 
@@ -280,7 +281,7 @@ test.each([
     await fill();
     view();
     await screen.findByText(message);
-    fireEvent.click(screen.getByText("Retry"));
+    fireEvent.click(screen.getByText("Retry matchup"));
     await screen.findByText("51.2%");
     expect(fetch.mock.calls[2][1]?.body).toBe(JSON.stringify(draft));
   },
@@ -319,7 +320,7 @@ test("a timed-out matchup resolving after Retry cannot overwrite the new result"
   expect(fetch.mock.calls[1][1]?.signal?.aborted).toBe(true);
   screen.getByText(/too long/);
   vi.useRealTimers();
-  fireEvent.click(screen.getByText("Retry"));
+  fireEvent.click(screen.getByText("Retry matchup"));
   await screen.findByText("51.2%");
   expect(fetch.mock.calls[2][1]?.body).toBe(JSON.stringify(draft));
   await act(async () =>
