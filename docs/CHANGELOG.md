@@ -8,6 +8,7 @@ Managed by `.github/workflows/bible-post-merge.yml` via `scripts/sync_bible.py -
 Do not edit between the markers.
 
 <!-- PR-LOG:START -->
+- #29: [M4-13: Buy plans and ranked community builds at hero select](https://github.com/cadenbrannan2004-pixel/Soul-Ledger/pull/29), merged 2026-12-21
 - #27: [M3-4: Rank community builds for your hero by win rate and player count](https://github.com/cadenbrannan2004-pixel/Soul-Ledger/pull/27), merged 2026-12-20
 - #26: [M3-3: Plan counter items for your hero from the enemy draft](https://github.com/cadenbrannan2004-pixel/Soul-Ledger/pull/26), merged 2026-12-20
 - #25: [M3-1: Tag shop items by counter effect and clarify the hero-select forecast](https://github.com/cadenbrannan2004-pixel/Soul-Ledger/pull/25), merged 2026-12-19
