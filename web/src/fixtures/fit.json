@@ -1,0 +1,297 @@
+[
+  {
+    "need": "Healing",
+    "enemy_ids": [
+      66,
+      4,
+      18,
+      6,
+      11
+    ],
+    "answers": [
+      {
+        "item_id": 3884003354,
+        "optional": false,
+        "enemy_ids": [
+          66,
+          4,
+          18,
+          6,
+          11
+        ]
+      },
+      {
+        "item_id": 2037039379,
+        "optional": false,
+        "enemy_ids": [
+          66,
+          4,
+          18,
+          6,
+          11
+        ]
+      }
+    ],
+    "unanswered": [],
+    "text": "Healing from Victor, Lady Geist, Mo & Krill, Abrams, Dynamo: Crippling Headshot, Inhibitor."
+  },
+  {
+    "need": "Bullet damage",
+    "enemy_ids": [
+      11
+    ],
+    "answers": [
+      {
+        "item_id": 1235347618,
+        "optional": false,
+        "enemy_ids": [
+          11
+        ]
+      },
+      {
+        "item_id": 2463960640,
+        "optional": false,
+        "enemy_ids": [
+          11
+        ]
+      },
+      {
+        "item_id": 1250307611,
+        "optional": false,
+        "enemy_ids": [
+          11
+        ]
+      },
+      {
+        "item_id": 3491236900,
+        "optional": false,
+        "enemy_ids": [
+          11
+        ]
+      },
+      {
+        "item_id": 2037039379,
+        "optional": false,
+        "enemy_ids": [
+          11
+        ]
+      }
+    ],
+    "unanswered": [],
+    "text": "Bullet damage from Dynamo: Battle Vest, Escalating Resilience, Juggernaut, Plated Armor, Inhibitor."
+  },
+  {
+    "need": "Spirit damage",
+    "enemy_ids": [
+      63,
+      66,
+      4,
+      18,
+      11
+    ],
+    "answers": [
+      {
+        "item_id": 3970837787,
+        "optional": false,
+        "enemy_ids": [
+          63,
+          66,
+          4,
+          18,
+          11
+        ]
+      },
+      {
+        "item_id": 1113837674,
+        "optional": false,
+        "enemy_ids": [
+          63,
+          66,
+          4,
+          18,
+          11
+        ]
+      },
+      {
+        "item_id": 2163598980,
+        "optional": false,
+        "enemy_ids": [
+          63,
+          66,
+          4,
+          18,
+          11
+        ]
+      },
+      {
+        "item_id": 1955841979,
+        "optional": false,
+        "enemy_ids": [
+          63,
+          66,
+          4,
+          18,
+          11
+        ]
+      },
+      {
+        "item_id": 2037039379,
+        "optional": false,
+        "enemy_ids": [
+          63,
+          66,
+          4,
+          18,
+          11
+        ]
+      }
+    ],
+    "unanswered": [],
+    "text": "Spirit damage from Mina, Victor, Lady Geist, Mo & Krill, Dynamo: Enchanter's Emblem, Silencer, Spirit Resilience, Spellbreaker, Inhibitor."
+  },
+  {
+    "need": "Melee damage",
+    "enemy_ids": [
+      6
+    ],
+    "answers": [
+      {
+        "item_id": 1250307611,
+        "optional": false,
+        "enemy_ids": [
+          6
+        ]
+      },
+      {
+        "item_id": 2037039379,
+        "optional": false,
+        "enemy_ids": [
+          6
+        ]
+      }
+    ],
+    "unanswered": [],
+    "text": "Melee damage from Abrams: Juggernaut, Inhibitor."
+  },
+  {
+    "need": "High health",
+    "enemy_ids": [
+      66,
+      18,
+      6
+    ],
+    "answers": [
+      {
+        "item_id": 2971868509,
+        "optional": false,
+        "enemy_ids": [
+          66,
+          18,
+          6
+        ]
+      },
+      {
+        "item_id": 1282141666,
+        "optional": false,
+        "enemy_ids": [
+          66,
+          18,
+          6
+        ]
+      },
+      {
+        "item_id": 673001892,
+        "optional": false,
+        "enemy_ids": [
+          66,
+          18,
+          6
+        ]
+      },
+      {
+        "item_id": 3884003354,
+        "optional": false,
+        "enemy_ids": [
+          66,
+          18,
+          6
+        ]
+      }
+    ],
+    "unanswered": [],
+    "text": "High health from Victor, Mo & Krill, Abrams: Bullet Resist Shredder, Siphon Bullets, Armor Piercer, Crippling Headshot."
+  },
+  {
+    "need": "Mobility",
+    "enemy_ids": [
+      63
+    ],
+    "answers": [
+      {
+        "item_id": 710436191,
+        "optional": false,
+        "enemy_ids": [
+          63
+        ]
+      },
+      {
+        "item_id": 1813726886,
+        "optional": false,
+        "enemy_ids": [
+          63
+        ]
+      }
+    ],
+    "unanswered": [],
+    "text": "Mobility from Mina: Capacitor, Slowing Hex."
+  },
+  {
+    "need": "Crowd control",
+    "enemy_ids": [
+      63,
+      66,
+      4,
+      18,
+      6,
+      11
+    ],
+    "answers": [
+      {
+        "item_id": 3357231760,
+        "optional": false,
+        "enemy_ids": [
+          63,
+          66,
+          4,
+          18,
+          6,
+          11
+        ]
+      },
+      {
+        "item_id": 951866250,
+        "optional": false,
+        "enemy_ids": [
+          63,
+          66,
+          4,
+          18,
+          6
+        ]
+      },
+      {
+        "item_id": 1955841979,
+        "optional": false,
+        "enemy_ids": [
+          63,
+          66,
+          4,
+          18,
+          6
+        ]
+      }
+    ],
+    "unanswered": [],
+    "text": "Crowd control from Mina, Victor, Lady Geist (after an upgrade), Mo & Krill, Abrams, Dynamo: Unstoppable, Indomitable (not Dynamo), Spellbreaker (not Dynamo)."
+  }
+]

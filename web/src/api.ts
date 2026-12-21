@@ -1,13 +1,15 @@
 import { useState, useEffect, useCallback } from "react";
 import type { Draft, Hero, Prediction } from "./model";
 
+import type { components } from "./schema";
+
 const offline =
   "Can’t reach SoulLedger. Start the local API on port 8000, then retry.";
 
 async function request<T>(
   path: string,
   signal: AbortSignal,
-  body?: Draft,
+  body?: Draft | components["schemas"]["BuildsRequest"],
 ): Promise<T> {
   const response = await fetch(path, {
     signal,
@@ -40,7 +42,7 @@ function useRequest<T>(load: (signal: AbortSignal) => Promise<T>) {
     if (current) return;
     const controller = new AbortController();
     const { signal } = controller;
-    // Allow both cold upstream requests (five seconds each) to finish.
+    // The service can wait up to 14 seconds for community builds.
     const timer = setTimeout(() => {
       controller.abort();
       setState({
@@ -92,4 +94,31 @@ export function useMatchup(draft: Draft) {
     [draft],
   );
   return useRequest(load);
+}
+
+export function useBuyPlan(draft: Draft) {
+  return useRequest(
+    useCallback(
+      (signal: AbortSignal) =>
+        request<components["schemas"]["BuyPlan"]>(
+          "/api/buy-plan",
+          signal,
+          draft,
+        ),
+      [draft],
+    ),
+  );
+}
+
+export function useBuilds(hero_id: number, enemy_team?: number[]) {
+  return useRequest(
+    useCallback(
+      (signal: AbortSignal) =>
+        request<components["schemas"]["BuildRanking"]>("/api/builds", signal, {
+          hero_id,
+          enemy_team,
+        }),
+      [hero_id, enemy_team],
+    ),
+  );
 }

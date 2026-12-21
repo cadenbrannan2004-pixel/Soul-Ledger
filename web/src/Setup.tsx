@@ -5,7 +5,8 @@ import { useRef, useState } from "react";
 import { useHeroes } from "./api";
 import { Art } from "./art";
 import { sideNames, type Draft, type Hero } from "./model";
-import { Results } from "./Results";
+import { CommunityBuilds } from "./Recommendations";
+import { PlayerHeading, Results } from "./Results";
 
 type Side = NonNullable<Draft["side"]> | "unknown";
 const sides: { value: Side; label: string }[] = [
@@ -70,6 +71,8 @@ export function Setup() {
   const [active, setActive] = useState(0);
   const [query, setQuery] = useState("");
   const [draft, setDraft] = useState<Draft>();
+  const [browse, setBrowse] = useState(false);
+  const browseButton = useRef<HTMLButtonElement>(null);
   const search = useRef<HTMLInputElement>(null);
   const submit = useRef<HTMLButtonElement>(null);
 
@@ -104,6 +107,27 @@ export function Setup() {
   const first = available.find((h) => !selected.has(h.id));
   const ready = active === -1;
   const player = picks[mine];
+
+  if (browse && player)
+    return (
+      <main className="setup results">
+        <PlayerHeading
+          player={player}
+          onEdit={() => {
+            setBrowse(false);
+            requestAnimationFrame(() => browseButton.current?.focus());
+          }}
+        />
+        <CommunityBuilds
+          heroId={player.id}
+          enemies={
+            picks.slice(6).every(Boolean)
+              ? picks.slice(6).map((h) => h!.id)
+              : undefined
+          }
+        />
+      </main>
+    );
 
   function changeSlot(index: number, hero: Hero | null) {
     const next = picks.map((p, i) => (i === index ? hero : p));
@@ -142,6 +166,14 @@ export function Setup() {
             <small>Instant Matchup</small>
             <h1>Hero select</h1>
           </div>
+          <Button
+            className="browse"
+            ref={browseButton}
+            disabled={!player}
+            onClick={() => setBrowse(true)}
+          >
+            Browse builds
+          </Button>
           <div className="controls">
             <Choice
               label="Your hero"

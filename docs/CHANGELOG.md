@@ -41,6 +41,11 @@ Do not edit between the markers.
 
 ### Milestone 4: Live In-Game Companion Web App
 
+- Browse community builds with just your hero, copy a Build ID and check
+  ability order, item paths and optional enemy fit. Open a separate draft
+  buy plan for counter items, timing and the enemies they answer. Each
+  panel can retry without interrupting the other or the prediction (M4-10, M4-11).
+
 - A balance patch that shrinks a stealth, flight or healing duration to
   almost nothing now drops the review, as control durations already did.
   The balance patch replay records its data dates and sample.

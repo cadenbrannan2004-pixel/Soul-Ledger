@@ -1,6 +1,7 @@
 import { Button } from "@base-ui/react/button";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useMatchup } from "./api";
+import { BuyPlan, CommunityBuilds } from "./Recommendations";
 import { Art } from "./art";
 import { sideNames, type Draft, type Hero, type Prediction } from "./model";
 
@@ -69,6 +70,33 @@ function Forecast({ prediction }: { prediction: Prediction }) {
   );
 }
 
+export function PlayerHeading({
+  player,
+  onEdit,
+}: {
+  player: Hero;
+  onEdit: () => void;
+}) {
+  const title = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    title.current?.focus();
+  }, []);
+  return (
+    <div className="row heading">
+      <div className="row player">
+        <Art asset={player} portrait />
+        <div>
+          <small>Instant Matchup</small>
+          <h1 tabIndex={-1} ref={title}>
+            {player.name}
+          </h1>
+        </div>
+      </div>
+      <Button onClick={onEdit}>← Edit roster</Button>
+    </div>
+  );
+}
+
 export function Results({
   draft,
   heroes,
@@ -79,26 +107,29 @@ export function Results({
   onEdit: () => void;
 }) {
   const { data, error, retry } = useMatchup(draft);
-  const title = useRef<HTMLHeadingElement>(null);
-  useEffect(() => {
-    title.current?.focus();
-  }, []);
+  const [plan, setPlan] = useState(false);
+  const [builds, setBuilds] = useState(false);
   const byId = new Map(heroes.map((h) => [h.id, h]));
   const player = byId.get(draft.hero_id)!;
   return (
     <main className="setup results">
-      <div className="row heading">
-        <div className="row player">
-          <Art asset={player} portrait />
-          <div>
-            <small>Instant Matchup</small>
-            <h1 tabIndex={-1} ref={title}>
-              {player.name}
-            </h1>
-          </div>
-        </div>
-        <Button onClick={onEdit}>← Edit roster</Button>
+      <PlayerHeading player={player} onEdit={onEdit} />
+      <div className="actions">
+        <Button aria-expanded={plan} onClick={() => setPlan(!plan)}>
+          {plan ? "Hide buy plan" : "Show buy plan"}
+        </Button>
+        <Button aria-expanded={builds} onClick={() => setBuilds(!builds)}>
+          {builds ? "Hide builds" : "Browse builds"}
+        </Button>
       </div>
+      {(plan || builds) && (
+        <div className="suggestions">
+          {plan && <BuyPlan draft={draft} heroes={heroes} />}
+          {builds && (
+            <CommunityBuilds heroId={player.id} enemies={draft.enemy_team} />
+          )}
+        </div>
+      )}
       <div role="status" className={data ? "srOnly" : "panel notice"}>
         {data
           ? `Your team has a ${percent(data.win_probability)} win probability. Six threats ranked for ${player.name}.`
