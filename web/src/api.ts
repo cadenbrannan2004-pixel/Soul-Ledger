@@ -115,7 +115,7 @@ export function useBuyPlan(draft: Draft) {
 
 export function useBuilds(hero_id: number, enemies?: number[], enabled = true) {
   // Recreating an equivalent roster must not invalidate completed fit notes.
-  const roster = enemies?.join(",");
+  const roster = enemies?.join(",") || undefined;
   const load = useCallback(
     (signal: AbortSignal) =>
       request<components["schemas"]["BuildRanking"]>("/api/builds", signal, {

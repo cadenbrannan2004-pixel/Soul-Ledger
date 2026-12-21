@@ -3,11 +3,14 @@ import {
   cleanup,
   fireEvent,
   render,
+  renderHook,
+  waitFor,
   screen,
   within,
 } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 import { BuildId } from "./BuildId";
+import { useBuilds } from "./api";
 import App from "./App";
 import { BuyPlan, CommunityBuilds } from "./Recommendations";
 import { Results } from "./Results";
@@ -136,6 +139,7 @@ test("a failed plan retries alone and shows the recorded purchases", async () =>
   screen.getByText("Activate");
   expect(screen.getAllByText("Triggered")).toHaveLength(2);
   expect(screen.queryByText(/Melee damage from/)).toBeNull();
+  expect(screen.queryByText("Skipped purchases")).toBeNull();
   fireEvent.click(screen.getByText("Other threats considered"));
   screen.getByText(/Melee damage from Abrams/);
   expect(document.body.textContent).not.toMatch(/below_threshold|1\.6\b/);
@@ -321,4 +325,54 @@ test("a plan without purchases groups minor threats and accounts for several ene
   fireEvent.click(await screen.findByText("Threats considered"));
   screen.getByText(/These enemies/);
   expect(screen.queryByText("Other threats considered")).toBeNull();
+});
+
+test("a skipped purchase has its own section alongside minor threats", async () => {
+  responses({
+    ...plan,
+    skipped: [
+      { ...plan.skipped[0], reason: "no_supported_item" },
+      ...plan.skipped.slice(1),
+    ],
+  });
+  render(<BuyPlan draft={draft} heroes={heroes} />);
+  const box = (await screen.findByText("Skipped purchases")).closest(
+    "section",
+  )!;
+  within(box).getByText(/No reliable counter item/);
+  expect(box.contains(screen.getByText("Other threats considered"))).toBe(
+    false,
+  );
+});
+
+test.each([true, false])(
+  "fit only repeats a retry for a distinct warning (unique: %s)",
+  async (unique) => {
+    const saved = "Using saved ranking data.";
+    const extra = "No reviewed traits for Mina.";
+    responses(
+      { ...ranking, warnings: [saved] },
+      { ...ranking, warnings: unique ? [saved, extra] : [saved] },
+    );
+    render(<CommunityBuilds heroId={13} enemies={draft.enemy_team} />);
+    fireEvent.click(await screen.findByText("Enemy fit"));
+    expect(
+      (await screen.findByText("Enemy fit loaded.")).classList.contains(
+        "srOnly",
+      ),
+    ).toBe(true);
+    screen.getByText(saved);
+    screen.getByText("Retry builds");
+    expect(!!screen.queryByText(extra)).toBe(unique);
+    expect(!!screen.queryByText("Retry enemy fit")).toBe(unique);
+  },
+);
+
+test("an empty enemy roster requests only the hero", async () => {
+  const fetch = responses(ranking);
+  const { result } = renderHook(() => useBuilds(13, []));
+  await waitFor(() => expect(result.current.data).toBeDefined());
+  expect(JSON.parse(String(fetch.mock.calls[0][1]?.body))).toEqual({
+    hero_id: 13,
+  });
 });

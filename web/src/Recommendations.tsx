@@ -27,31 +27,34 @@ const activation = {
 function Feedback({
   panel,
   data,
+  warnings = data?.warnings ?? [],
   error,
   retry,
   loading,
 }: {
   panel: string;
+  warnings?: string[];
   data?: Schema["BuyPlan"] | Schema["BuildRanking"];
   error?: string;
   retry: () => void;
   loading: string;
 }) {
+  const fitReady = panel === "enemy fit" && data?.status === "ready";
   const retryable =
     error ||
     data?.status === "insufficient_evidence" ||
     data?.status === "unavailable" ||
-    !!data?.warnings.length;
+    warnings.length > 0;
   return (
     <>
-      <p role="status">
+      <p role="status" className={fitReady ? "srOnly" : undefined}>
         {data
-          ? panel === "enemy fit" && data.status === "ready"
+          ? fitReady
             ? "Enemy fit loaded."
             : data.summary
           : (error ?? loading)}
       </p>
-      {data?.warnings.map((warning, i) => (
+      {warnings.map((warning, i) => (
         <p key={i} className="warning">
           {warning}
         </p>
@@ -134,6 +137,7 @@ export function BuyPlan({ draft, heroes }: { draft: Draft; heroes: Hero[] }) {
       </p>
     );
   }
+  const skippedBuys = skipped.filter((s) => s.reason !== "below_threshold");
   const minor = skipped.filter((s) => s.reason === "below_threshold");
   return (
     <section className="panel recommendations">
@@ -146,21 +150,21 @@ export function BuyPlan({ draft, heroes }: { draft: Draft; heroes: Hero[] }) {
       {request.data?.purchases.map((entry) => (
         <Purchase key={entry.item.id} entry={entry} />
       ))}
-      {skipped.length > 0 && (
+      {skippedBuys.length > 0 && (
         <section className="skipped">
           <h3>Skipped purchases</h3>
-          {skipped.filter((s) => s.reason !== "below_threshold").map(explain)}
-          {minor.length > 0 && (
-            <Collapsible.Root>
-              <Collapsible.Trigger>
-                {request.data?.purchases.length
-                  ? "Other threats considered"
-                  : "Threats considered"}
-              </Collapsible.Trigger>
-              <Collapsible.Panel>{minor.map(explain)}</Collapsible.Panel>
-            </Collapsible.Root>
-          )}
+          {skippedBuys.map(explain)}
         </section>
+      )}
+      {minor.length > 0 && (
+        <Collapsible.Root>
+          <Collapsible.Trigger>
+            {request.data?.purchases.length
+              ? "Other threats considered"
+              : "Threats considered"}
+          </Collapsible.Trigger>
+          <Collapsible.Panel>{minor.map(explain)}</Collapsible.Panel>
+        </Collapsible.Root>
       )}
     </section>
   );
@@ -254,7 +258,7 @@ export function CommunityBuilds({
   const [fit, setFit] = useState(false);
   const request = useBuilds(heroId);
   const ranking = request.data;
-  const showFit = fit && !!enemies && !!ranking?.builds.length;
+  const showFit = fit && !!enemies?.length && !!ranking?.builds.length;
   const matchup = useBuilds(heroId, enemies, showFit);
   return (
     <section className="panel recommendations">
@@ -273,7 +277,7 @@ export function CommunityBuilds({
               {(ranking.average_win_rate * 100).toFixed(1)}% wins
             </p>
           )}
-          {enemies && (
+          {!!enemies?.length && (
             <Toggle pressed={fit} onPressedChange={setFit}>
               Enemy fit
             </Toggle>
@@ -282,6 +286,9 @@ export function CommunityBuilds({
             <Feedback
               panel="enemy fit"
               {...matchup}
+              warnings={matchup.data?.warnings.filter(
+                (warning) => !ranking.warnings.includes(warning),
+              )}
               loading="Checking enemy fit…"
             />
           )}
