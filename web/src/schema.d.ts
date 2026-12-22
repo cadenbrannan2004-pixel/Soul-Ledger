@@ -224,6 +224,11 @@ export interface components {
             optional: boolean;
             /** Enemy Ids */
             enemy_ids: number[];
+            /**
+             * After Upgrade
+             * @default []
+             */
+            after_upgrade: number[];
         };
         /**
          * FitNote
@@ -240,6 +245,11 @@ export interface components {
             unanswered: number[];
             /** Text */
             text: string;
+            /**
+             * After Upgrade
+             * @default []
+             */
+            after_upgrade: number[];
         };
         /** HTTPValidationError */
         HTTPValidationError: {

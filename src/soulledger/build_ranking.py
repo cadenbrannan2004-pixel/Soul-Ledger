@@ -133,6 +133,7 @@ class FitAnswer:
     item_id: int
     optional: bool
     enemy_ids: tuple[int, ...]
+    after_upgrade: tuple[int, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -144,6 +145,7 @@ class FitNote:
     answers: tuple[FitAnswer, ...]
     unanswered: tuple[int, ...]
     text: str
+    after_upgrade: tuple[int, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -327,11 +329,7 @@ def _fit(
         notes = ["optional"] if answer.optional else []
         hit = answer.enemy_ids
         missed = tuple(key for key in targets if key not in hit)
-        later = (
-            works[answer.item_id].get(AFTER_UPGRADE)
-            if need == "Crowd control"
-            else None
-        )
+        later = answer.after_upgrade
         if later and missed and len(hit) == 1:
             notes.append(f"only {names(hit)} after an upgrade")
         else:
@@ -361,7 +359,14 @@ def _fit(
         if not targets:
             continue
         answers = tuple(
-            FitAnswer(item_id, item_id not in required, hit)
+            FitAnswer(
+                item_id,
+                item_id not in required,
+                hit,
+                tuple(k for k in hit if k in works[item_id].get(AFTER_UPGRADE, ()))
+                if need == "Crowd control"
+                else (),
+            )
             for item_id in items
             if (hit := tuple(k for k in targets if k in works[item_id].get(need, ())))
         )
@@ -380,7 +385,9 @@ def _fit(
             text += (
                 f" No confirmed answer to {names(unanswered)} (looked for {wanted})."
             )
-        notes.append(FitNote(need, targets, answers, unanswered, text))
+        notes.append(
+            FitNote(need, targets, answers, unanswered, text, after_upgrade=tuple(late))
+        )
     return tuple(notes)
 
 

@@ -4,6 +4,7 @@ import {
   fireEvent,
   render,
   screen,
+  waitFor,
   within,
 } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
@@ -181,7 +182,7 @@ test.each([
       hero_id: ids[1],
       side,
     });
-    screen.getByText(label);
+    screen.getByRole("heading", { name: `${label} · Your team` });
     screen.getByRole("heading", { name: "Abrams" });
     fireEvent.click(screen.getByText(/Edit roster/));
     screen.getByRole("button", { name: /slot 2, you: Remove Abrams/ });
@@ -281,8 +282,14 @@ test.each([
     await fill();
     view();
     await screen.findByText(message);
+    screen.getByText("Retry matchup").focus();
     fireEvent.click(screen.getByText("Retry matchup"));
     await screen.findByText("51.2%");
+    await waitFor(() =>
+      expect(document.activeElement).toBe(
+        screen.getByRole("heading", { name: "Win probability" }),
+      ),
+    );
     expect(fetch.mock.calls[2][1]?.body).toBe(JSON.stringify(draft));
   },
 );
@@ -391,4 +398,22 @@ test("simulated match is separate and keeps the real draft", async () => {
   fireEvent.click(screen.getByText(/← Instant Matchup/));
   screen.getByRole("button", { name: /Remove Haze/ });
   expect(screen.queryByText("Scoreboard")).toBeNull();
+});
+
+test("the sidebar follows the selected hero through the demo and reset", async () => {
+  setup();
+  const header = within(screen.getByRole("banner"));
+  expect(
+    header.getByRole<HTMLButtonElement>("button", {
+      name: "Sign in with Steam",
+    }).disabled,
+  ).toBe(true);
+  fireEvent.click(await screen.findByRole("button", { name: "Abrams" }));
+  header.getByText("Abrams");
+  fireEvent.click(header.getByText("Broadcast demo"));
+  header.getByText("Haze");
+  fireEvent.click(header.getByText(/Instant Matchup/));
+  header.getByText("Abrams");
+  fireEvent.click(screen.getByText("Reset"));
+  header.getByText("None selected");
 });

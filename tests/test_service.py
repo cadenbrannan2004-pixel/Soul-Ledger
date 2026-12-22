@@ -633,7 +633,9 @@ def test_unknown_side_keeps_mixed_when_strongest_pick_opposes_the_average(
     contributions({"hero_1": 0.6, "hero_7": -0.4}, {"hero_2": -0.6, "hero_7": 0.4})
     with TestClient(service.app) as client:
         (factor,) = client.post("/api/matchup", json=roster).json()["factors"]
-    assert factor["text"] == "The hero picks are mixed."
+    assert factor["text"] == (
+        "No single pick stands out. Together, the picks favor your team."
+    )
     assert factor["contribution"] > 0
 
 

@@ -18,7 +18,8 @@
           18,
           6,
           11
-        ]
+        ],
+        "after_upgrade": []
       },
       {
         "item_id": 2037039379,
@@ -29,11 +30,13 @@
           18,
           6,
           11
-        ]
+        ],
+        "after_upgrade": []
       }
     ],
     "unanswered": [],
-    "text": "Healing from Victor, Lady Geist, Mo & Krill, Abrams, Dynamo: Crippling Headshot, Inhibitor."
+    "text": "Healing from Victor, Lady Geist, Mo & Krill, Abrams, Dynamo: Crippling Headshot, Inhibitor.",
+    "after_upgrade": []
   },
   {
     "need": "Bullet damage",
@@ -46,39 +49,45 @@
         "optional": false,
         "enemy_ids": [
           11
-        ]
+        ],
+        "after_upgrade": []
       },
       {
         "item_id": 2463960640,
         "optional": false,
         "enemy_ids": [
           11
-        ]
+        ],
+        "after_upgrade": []
       },
       {
         "item_id": 1250307611,
         "optional": false,
         "enemy_ids": [
           11
-        ]
+        ],
+        "after_upgrade": []
       },
       {
         "item_id": 3491236900,
         "optional": false,
         "enemy_ids": [
           11
-        ]
+        ],
+        "after_upgrade": []
       },
       {
         "item_id": 2037039379,
         "optional": false,
         "enemy_ids": [
           11
-        ]
+        ],
+        "after_upgrade": []
       }
     ],
     "unanswered": [],
-    "text": "Bullet damage from Dynamo: Battle Vest, Escalating Resilience, Juggernaut, Plated Armor, Inhibitor."
+    "text": "Bullet damage from Dynamo: Battle Vest, Escalating Resilience, Juggernaut, Plated Armor, Inhibitor.",
+    "after_upgrade": []
   },
   {
     "need": "Spirit damage",
@@ -99,7 +108,8 @@
           4,
           18,
           11
-        ]
+        ],
+        "after_upgrade": []
       },
       {
         "item_id": 1113837674,
@@ -110,7 +120,8 @@
           4,
           18,
           11
-        ]
+        ],
+        "after_upgrade": []
       },
       {
         "item_id": 2163598980,
@@ -121,7 +132,8 @@
           4,
           18,
           11
-        ]
+        ],
+        "after_upgrade": []
       },
       {
         "item_id": 1955841979,
@@ -132,7 +144,8 @@
           4,
           18,
           11
-        ]
+        ],
+        "after_upgrade": []
       },
       {
         "item_id": 2037039379,
@@ -143,11 +156,13 @@
           4,
           18,
           11
-        ]
+        ],
+        "after_upgrade": []
       }
     ],
     "unanswered": [],
-    "text": "Spirit damage from Mina, Victor, Lady Geist, Mo & Krill, Dynamo: Enchanter's Emblem, Silencer, Spirit Resilience, Spellbreaker, Inhibitor."
+    "text": "Spirit damage from Mina, Victor, Lady Geist, Mo & Krill, Dynamo: Enchanter's Emblem, Silencer, Spirit Resilience, Spellbreaker, Inhibitor.",
+    "after_upgrade": []
   },
   {
     "need": "Melee damage",
@@ -160,18 +175,21 @@
         "optional": false,
         "enemy_ids": [
           6
-        ]
+        ],
+        "after_upgrade": []
       },
       {
         "item_id": 2037039379,
         "optional": false,
         "enemy_ids": [
           6
-        ]
+        ],
+        "after_upgrade": []
       }
     ],
     "unanswered": [],
-    "text": "Melee damage from Abrams: Juggernaut, Inhibitor."
+    "text": "Melee damage from Abrams: Juggernaut, Inhibitor.",
+    "after_upgrade": []
   },
   {
     "need": "High health",
@@ -188,7 +206,8 @@
           66,
           18,
           6
-        ]
+        ],
+        "after_upgrade": []
       },
       {
         "item_id": 1282141666,
@@ -197,7 +216,8 @@
           66,
           18,
           6
-        ]
+        ],
+        "after_upgrade": []
       },
       {
         "item_id": 673001892,
@@ -206,7 +226,8 @@
           66,
           18,
           6
-        ]
+        ],
+        "after_upgrade": []
       },
       {
         "item_id": 3884003354,
@@ -215,11 +236,13 @@
           66,
           18,
           6
-        ]
+        ],
+        "after_upgrade": []
       }
     ],
     "unanswered": [],
-    "text": "High health from Victor, Mo & Krill, Abrams: Bullet Resist Shredder, Siphon Bullets, Armor Piercer, Crippling Headshot."
+    "text": "High health from Victor, Mo & Krill, Abrams: Bullet Resist Shredder, Siphon Bullets, Armor Piercer, Crippling Headshot.",
+    "after_upgrade": []
   },
   {
     "need": "Mobility",
@@ -232,18 +255,21 @@
         "optional": false,
         "enemy_ids": [
           63
-        ]
+        ],
+        "after_upgrade": []
       },
       {
         "item_id": 1813726886,
         "optional": false,
         "enemy_ids": [
           63
-        ]
+        ],
+        "after_upgrade": []
       }
     ],
     "unanswered": [],
-    "text": "Mobility from Mina: Capacitor, Slowing Hex."
+    "text": "Mobility from Mina: Capacitor, Slowing Hex.",
+    "after_upgrade": []
   },
   {
     "need": "Crowd control",
@@ -266,7 +292,8 @@
           18,
           6,
           11
-        ]
+        ],
+        "after_upgrade": []
       },
       {
         "item_id": 951866250,
@@ -277,7 +304,8 @@
           4,
           18,
           6
-        ]
+        ],
+        "after_upgrade": []
       },
       {
         "item_id": 1955841979,
@@ -288,10 +316,14 @@
           4,
           18,
           6
-        ]
+        ],
+        "after_upgrade": []
       }
     ],
     "unanswered": [],
-    "text": "Crowd control from Mina, Victor, Lady Geist (after an upgrade), Mo & Krill, Abrams, Dynamo: Unstoppable, Indomitable (not Dynamo), Spellbreaker (not Dynamo)."
+    "text": "Crowd control from Mina, Victor, Lady Geist (after an upgrade), Mo & Krill, Abrams, Dynamo: Unstoppable, Indomitable (not Dynamo), Spellbreaker (not Dynamo).",
+    "after_upgrade": [
+      4
+    ]
   }
 ]

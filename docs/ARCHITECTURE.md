@@ -717,8 +717,8 @@ The picks text names at most two heroes and gives each one's team. Only
 name a picked hero when both its contribution and the sum for all picked
 heroes agree with the full group's sign. Each named pick must contribute
 at least as much in absolute terms as the strongest pick with the opposite
-sign. If no pick qualifies, say "The hero picks are mixed." The amount
-always represents the whole group.
+sign. If no pick qualifies, explain which team the combined picks favor
+without singling out a hero. The amount always represents the whole group.
 
 Each factor's `text` describes the snapshot. Its `favors` field follows the
 contribution sign, even when a lead favors the enemy in the model. This
@@ -1503,6 +1503,17 @@ build run under `make check` and in the PR Checker's web job.
 `web/src/mock/assets.json` with selectable heroes and shop items. The catalog stores
 CDN URLs. A local SVG covers missing artwork. No asset refresh is needed for tests.
 
+The M4-15 sidebar becomes a compact header on narrow screens. It shows
+the active hero and a disabled Steam sign-in control until M4-17. The
+sidebar and favicon share `web/public/eye.svg`, an original vector inspired
+by the Deadlock eye. It contains no copied Valve file. The sidebar uses
+`<img src="/eye.svg">`, a root-absolute URL. For `file://` packaging, M6-5
+must import the SVG as a module and use the bundled URL. Check the favicon
+path in the packaged app too.
+
+The badge catalog and artwork review remain in M4-19. Space Grotesk and Atkinson Hyperlegible
+are served locally from `web/src/fonts/` with their SIL Open Font Licences.
+
 ### Instant Matchup (M4-6)
 
 Vite proxies `/api` to `http://127.0.0.1:8000`. The browser uses same-origin
@@ -1540,7 +1551,16 @@ requires only the player's hero and skips prediction and the plan entirely.
 The forecast and threat list precede both panels. With six opponents, enabling
 fit sends a separate request keyed by hero and opponent IDs. Notes attach by
 Build ID. Loading, retrying or hiding fit leaves the standalone ranking visible.
-Ability order and item sections are expanded by default.
+Expand a build to read the win-rate margin after allowing for luck,
+ability order, exact item section names and any enemy fit notes. Build IDs
+and the Proven and Old labels remain visible when collapsed. Fit notes
+use `answers`, `unanswered` and hero and item IDs. The `after_upgrade`
+arrays on a need and on each answer distinguish a threat that requires
+an upgrade from an item that only works against upgraded control.
+Recommended items and builds offer Retry for failed or unavailable requests.
+Warnings and insufficient evidence stay visible without a retry. After a
+successful retry, focus returns to the panel heading unless the player
+has moved to another control.
 Both views keep server order and flag builds last updated before the major
 patch. The plan uses the fit labels for shared needs and hides low-priority
 threats behind a disclosure. Live next-item estimates await M3-2.

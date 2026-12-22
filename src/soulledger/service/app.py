@@ -233,7 +233,9 @@ def draft_plan(body: MatchupRequest, request: Request) -> BuyPlan:
     except (DeadlockAPIError, OSError, ValueError) as exc:
         reason = str(exc) or "purchase history took too long"
         logger.warning("Could not load buy plan data: %s", reason)
-        raise HTTPException(503, "Buy plan data unavailable. Try again later.") from exc
+        raise HTTPException(
+            503, "Recommended items unavailable. Try again later."
+        ) from exc
     draft = body.draft(start, body.side or "Team0")
     plan = buy_plan(draft, body.hero_id, priors, assets, purchases)
     if purchases.window_end < start // DAY * DAY - 1:

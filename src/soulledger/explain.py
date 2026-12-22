@@ -83,7 +83,8 @@ def describe_picks(
     hero_names: Mapping[int, str],
 ) -> str:
     # Unpicked heroes still count toward amount and can reverse its sign.
-    mixed = "The hero picks are mixed."
+    favored = "your team" if amount > 0 else "the enemy team"
+    mixed = f"No single pick stands out. Together, the picks favor {favored}."
     if fsum(picked.values()) * amount <= 0:
         return mixed
     opposing = max(

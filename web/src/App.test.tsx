@@ -24,6 +24,8 @@ test("scoreboard pairs opponents and shows both inventories", () => {
     expect(within(table).getAllByRole("rowheader")).toHaveLength(6);
     expect(within(table).getAllByRole("button")).toHaveLength(24);
   }
+  screen.getByText("Hidden King 3");
+  screen.getByText("Archmother 1");
   screen.getByText("+1,500");
   screen.getByText("-1,500");
 });

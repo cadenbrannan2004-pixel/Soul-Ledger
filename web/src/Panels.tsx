@@ -1,3 +1,4 @@
+import { Collapsible } from "@base-ui/react/collapsible";
 import { BuildId } from "./BuildId";
 import { useId } from "react";
 import { Art, Inventory, cost } from "./art";
@@ -14,12 +15,12 @@ export function Scoreboard({
       <div className="row">
         <h2>Scoreboard</h2>
         <p>
-          Walkers standing · <b className="up">{walkers[0]}</b> /{" "}
-          <b className="down">{walkers[1]}</b>
+          Walkers standing · <b className="up">Hidden King {walkers[0]}</b> ·{" "}
+          <b className="down">Archmother {walkers[1]}</b>
         </p>
       </div>
       <div className="scroll">
-        {["Your team", "Enemy team"].map((team, t) => {
+        {["Hidden King", "Archmother"].map((team, t) => {
           const side = players.slice(t * 6, t * 6 + 6);
           return (
             <table
@@ -54,7 +55,7 @@ export function Scoreboard({
                       className={you === t * 6 + i ? "selected" : ""}
                     >
                       <th scope="row">
-                        <Art asset={p.hero} />
+                        <Art asset={p.hero} portrait />
                         {p.hero.name}
                         {you === t * 6 + i && <em>YOU</em>}
                       </th>
@@ -168,7 +169,7 @@ export function Threats({ threats }: Pick<Match, "threats">) {
 export function Purchases({ purchases }: Pick<Match, "purchases">) {
   return (
     <section className="panel">
-      <h2>Item recommendations</h2>
+      <h2>Recommended items</h2>
       {purchases.map(({ item, kind, reason, gain }) => (
         <div className="detail" key={item.id}>
           <Art asset={item} />
@@ -190,15 +191,19 @@ export function Purchases({ purchases }: Pick<Match, "purchases">) {
 function Build({ build }: { build: Match["builds"][number] }) {
   return (
     <article>
-      <div className="row">
-        <b>{build.name}</b>
-        <strong className="up">{build.fit}% fit</strong>
-      </div>
-      <p>{build.reason}</p>
-      <div className="row">
-        <Inventory items={build.path} />
-        <span>Abilities {build.order}</span>
-      </div>
+      <Collapsible.Root>
+        <Collapsible.Trigger className="row buildTrigger">
+          <b>{build.name}</b>
+          <strong className="up">{build.fit}% fit</strong>
+        </Collapsible.Trigger>
+        <Collapsible.Panel className="demoBuildDetails">
+          <p>{build.reason}</p>
+          <div className="row">
+            <Inventory items={build.path} />
+            <span>Abilities {build.order}</span>
+          </div>
+        </Collapsible.Panel>
+      </Collapsible.Root>
       <BuildId id={build.id} />
     </article>
   );

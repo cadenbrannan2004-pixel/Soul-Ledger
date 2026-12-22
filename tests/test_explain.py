@@ -263,7 +263,10 @@ def test_mixed_picks_keep_the_full_group_value(draft, amounts):
     for team, sign in (("Team0", 1), ("Team1", -1)):
         result = top_factors(draft, team=team, model=model)
         (factor,) = result.factors
-        assert factor.text == "The hero picks are mixed."
+        favored = "your team" if factor.contribution > 0 else "the enemy team"
+        assert factor.text == (
+            f"No single pick stands out. Together, the picks favor {favored}."
+        )
         assert factor.contribution == sign * sum(amounts.values())
         assert (
             result.base_value + factor.contribution + result.other == result.raw_score
