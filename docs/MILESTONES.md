@@ -408,15 +408,63 @@ builds, with the delay labeled.
     See [ADR-017](DECISIONS.md#adr-017-independent-hero-select-requests)
     and [ADR-018](DECISIONS.md#adr-018-keep-reviewed-hero-traits-through-numeric-balance-changes).
 - [ ] **M4-14** `ui`: Live match finder
-  - Goal: choose an active match or enter a match ID to open the live view.
-  - Done when: component tests cover both paths and an unavailable match.
-  - Notes: depends on the M4-3 live adapter. Replace the broadcast demo
-    entry point once the live view is available.
+  - Goal: open a match from the active list, any player's profile or a manual
+    match ID. Link all 12 scoreboard players back to their profiles.
+  - Done when: component tests cover each entry path, switching profiles,
+    missing players, unavailable matches and returning to the live view.
+  - Notes: replace the broadcast demo using M4-3. Profile links use M4-16
+    and M4-17. A live `/v1/matches/active` response included account and hero
+    IDs on both eight- and twelve-player rosters. Keep manual entry available.
 
 - [ ] **M4-15** `ui`: Redesign the web app's visual style
   - Goal: make hero select, results and the broadcast demo easy to scan beside the game.
   - Done when: the owner picks a direction from mockups and the app uses it
     across desktop and phone widths with existing features intact.
+  - Notes: the owner chose black backgrounds, white text, green and red
+    stats, cropped hero portraits, a list of community builds and the label
+    “Recommended items”. Keep the two recommendation sections independent.
+- [ ] **M4-16** `data`: Research live match discovery for ordinary players
+  - Goal: determine whether a Steam account can reveal its active match ID
+    beyond the Watch tab and measure the time from kickoff to detection.
+  - Done when: a replay test covers matches found, missed and found late.
+    Record sample size, coverage and delay against known starts for listed
+    and unlisted games, including any cases where detection is impossible.
+  - Notes: [API schema](https://api.deadlock-api.com/openapi.json) limits
+    `/v1/matches/active` to the top 200. A probe returned 150 matches and
+    an empty list with one account filter. `/v1/matches/live/urls` returned
+    60 broadcast records with match IDs and timestamps but no player IDs.
+    Neither result establishes ordinary-game coverage or detection delay.
+    Keep M4-14 manual entry. Blocks M4-17, M4-18 and the live part of M5-7.
+- [ ] **M4-17** `api`: Steam sign-in and player lookup
+  - Goal: sign in locally with [Steam OpenID](https://partner.steamgames.com/doc/features/auth),
+    show the player's Steam ID, avatar and name, and find players by Steam ID,
+    profile URL or name without changing the signed-in account.
+  - Done when: tests cover valid and rejected callbacks, logout, ID conversion,
+    numeric and vanity URLs, ambiguous names and private or unavailable profiles.
+  - Notes: depends on M4-16. OpenID supplies the Steam ID. Requests to
+    `/v1/players/steam?account_ids=…` and `/v1/players/steam-search?search_query=…`
+    returned account IDs, names, avatars and profile URLs. The schema supports
+    account ID and name search. Resolve URLs separately and keep lookup distinct
+    from authentication.
+- [ ] **M4-18** `feature`: Notify me when my match starts
+  - Goal: send one opt-in browser notification per signed-in player's match,
+    even while viewing another profile. Link directly to the live match.
+  - Done when: tests simulate repeated polls, reconnects, profile switches,
+    successive matches, opt-out, denied permission and missed detection.
+  - Notes: depends on M4-16 and M4-17. The active feed returned match IDs
+    and start times, but an empty account lookup cannot rule out a game.
+    Track the owner independently, deduplicate by account and match, show
+    coverage and delay, and offer M4-14 entry when discovery fails.
+- [ ] **M4-19** `ui`: Rank badges and SoulLedger logo
+  - Goal: show every rank tier and use a white outline of the Eternus symbol
+    as the SoulLedger logo.
+  - Done when: asset tests cover every tier, divisions and missing badges,
+    and visual tests show the outline at navigation and favicon sizes.
+  - Notes: [rank assets](https://api.deadlock-api.com/v1/assets/ranks)
+    returned tiers 0–11 with image URLs. The tier 11 division 6 image endpoint
+    returned a PNG. These are Deadlock game assets. The API's MIT licence
+    covers its code. No artwork licence was identified in the response.
+    Verify and document reuse and adaptation rights before shipping the art.
 
 ## Milestone 5: Section 2 — Post-Match Companion
 
@@ -426,10 +474,23 @@ differently.
 Exit criteria: any match ID or recent match of a Steam account gives a timeline, turning
 points, WPA per player, and a build and CS review.
 
-- [ ] **M5-1** `api`: Match and Steam account lookup
-  - Goal: fetch a finished match by ID (`/v1/matches/{match_id}/metadata`), or a Steam
-    account's recent matches (`/v1/players/{account_id}/match-history`), into match state.
-  - Done when: endpoint tests on recorded responses pass.
+- [ ] **M5-1** `api`: Match history, ranks and player statistics
+  - Goal: load finished matches by ID, paginate all available account history
+    and return a rank series with each match marked reported, estimated or
+    unknown. Aggregate farm, combat, objectives, items and results overall
+    and by hero. Distinguish partial, private, empty and unavailable data
+    wherever the source allows.
+  - Done when: recorded-response tests cover stable pages without gaps or
+    duplicates, missing metadata, rank provenance, chronological chart points,
+    aggregate totals by hero and account, and restricted or unavailable data.
+  - Notes: `/v1/players/{account_id}/match-history` returned 8,120 rows with
+    841 non-null `ranked_display_badge` values in one probe. The schema lists
+    no paging parameters and warns that accounts outside the bot friend list
+    only get stored history. Page locally and disclose coverage. The player's
+    `/rank` endpoint returned the latest badge. Never backfill earlier games
+    with it. `/v1/players/hero-stats` returned wins, damage and farm rates.
+    `/v1/matches/{match_id}/metadata` returned player items and stats with
+    nullable rank data. Preserve gaps when no defensible estimate exists.
 - [ ] **M5-2** `ml`: Win probability timeline and turning points
   - Goal: win probability over the whole match, and the biggest swings tied to their events
     (Mid-Boss, Walkers, teamfights).
@@ -456,6 +517,16 @@ points, WPA per player, and a build and CS review.
   - Done when: a component test renders a recorded match, and screenshots are in the PR.
   - Notes: Optional toolkit: `visx` or `recharts` for the timeline chart and
     `@tanstack/react-table` for the WPA table.
+- [ ] **M5-7** `ui`: Player overview
+  - Goal: switch between your profile and other players, browse paginated
+    match history with ranks, see overall and per-hero stats, and open the
+    player's live match. Use cropped hero portraits and a rank area chart.
+  - Done when: desktop and phone component tests cover account changes,
+    pagination, stat filters, reported and estimated ranks, chart gaps,
+    limited profiles and opening a live match or entering its ID manually.
+  - Notes: use M5-1 and M4-17. The history probe had missing badges and the
+    active lookup could return no rows. Label estimates and missing coverage.
+    Live discovery depends on M4-16 and links through M4-14.
 
 ## Milestone 6: Section 3 — Build Playground & Desktop Packaging
 
@@ -484,3 +555,12 @@ and, if packaged, one executable starts the backend and the web app.
   - Done when: a CI or `make` target builds it, and the run steps are in the README.
   - Notes: Import the fallback SVG as a module. The absolute `/fallback.svg` path breaks
     under `file://`.
+- [ ] **M6-6** `feature`: Owner-managed profile banners
+  - Goal: let only the profile owner set, replace or remove a static image
+    or animated GIF and control its visibility.
+  - Done when: tests cover owner and non-owner access, invalid content,
+    size and dimension limits, persistence, removal and privacy settings.
+  - Notes: the Steam profile probe returned avatars but no banner field.
+    The Deadlock API schema lists no banner upload route. Decide with the
+    owner whether profiles stay local or are shared before choosing storage.
+    A local banner is visible only on that installation unless shared or hosted.
