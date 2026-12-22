@@ -92,6 +92,11 @@ test("enemy fit adds the six opponents without changing rank", async () => {
   fireEvent.click(screen.getByRole("button", { name: /420 JAMSIDE/ }));
   await screen.findByText("High health");
   screen.getByText(/from Victor, Mo & Krill, Abrams/);
+  screen.getByText("Spirit Resilience · All");
+  screen.getByText("Spellbreaker · All except Dynamo");
+  expect(
+    screen.getByText("Enemy fit by build").classList.contains("srOnly"),
+  ).toBe(true);
   expect(JSON.parse(String(fetch.mock.calls[1][1]?.body))).toEqual({
     hero_id: 13,
     enemy_team: draft.enemy_team,
@@ -305,9 +310,7 @@ test("fit retries independently and survives equivalent rosters and toggling", a
   screen.getByText("951864");
   fireEvent.click(screen.getByRole("button", { name: /420 JAMSIDE/ }));
   await screen.findByText(/Lady Geist \(after an upgrade\)/);
-  expect(screen.getByText(/^Indomitable ·/).textContent).not.toContain(
-    "Dynamo",
-  );
+  screen.getByText("Indomitable · All except Dynamo");
   view.rerender(
     <CommunityBuilds
       heroes={heroes}

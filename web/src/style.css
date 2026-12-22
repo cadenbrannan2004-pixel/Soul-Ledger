@@ -1227,8 +1227,12 @@ button:disabled {
 .builds .buildTrigger[aria-expanded="false"]::after {
   content: "+" / "";
 }
+.demoBuildDetails {
+  padding-top: 12px;
+}
 .builds article {
   display: grid;
+  align-items: start;
   grid-template-columns: minmax(0, 1fr) auto;
   gap: 12px;
 }

@@ -15,8 +15,8 @@ export function Scoreboard({
       <div className="row">
         <h2>Scoreboard</h2>
         <p>
-          Walkers standing · <b className="up">{walkers[0]}</b> /{" "}
-          <b className="down">{walkers[1]}</b>
+          Walkers standing · <b className="up">Hidden King {walkers[0]}</b> ·{" "}
+          <b className="down">Archmother {walkers[1]}</b>
         </p>
       </div>
       <div className="scroll">
@@ -196,7 +196,7 @@ function Build({ build }: { build: Match["builds"][number] }) {
           <b>{build.name}</b>
           <strong className="up">{build.fit}% fit</strong>
         </Collapsible.Trigger>
-        <Collapsible.Panel>
+        <Collapsible.Panel className="demoBuildDetails">
           <p>{build.reason}</p>
           <div className="row">
             <Inventory items={build.path} />

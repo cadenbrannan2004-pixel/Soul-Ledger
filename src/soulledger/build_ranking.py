@@ -133,7 +133,7 @@ class FitAnswer:
     item_id: int
     optional: bool
     enemy_ids: tuple[int, ...]
-    after_upgrade: tuple[int, ...]
+    after_upgrade: tuple[int, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -144,8 +144,8 @@ class FitNote:
     enemy_ids: tuple[int, ...]
     answers: tuple[FitAnswer, ...]
     unanswered: tuple[int, ...]
-    after_upgrade: tuple[int, ...]
     text: str
+    after_upgrade: tuple[int, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -385,7 +385,9 @@ def _fit(
             text += (
                 f" No confirmed answer to {names(unanswered)} (looked for {wanted})."
             )
-        notes.append(FitNote(need, targets, answers, unanswered, tuple(late), text))
+        notes.append(
+            FitNote(need, targets, answers, unanswered, text, after_upgrade=tuple(late))
+        )
     return tuple(notes)
 
 

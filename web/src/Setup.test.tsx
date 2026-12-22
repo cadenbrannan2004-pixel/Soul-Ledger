@@ -181,7 +181,7 @@ test.each([
       hero_id: ids[1],
       side,
     });
-    screen.getByRole("heading", { name: label });
+    screen.getByRole("heading", { name: `${label} · Your team` });
     screen.getByRole("heading", { name: "Abrams" });
     fireEvent.click(screen.getByText(/Edit roster/));
     screen.getByRole("button", { name: /slot 2, you: Remove Abrams/ });

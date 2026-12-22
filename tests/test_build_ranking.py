@@ -395,6 +395,13 @@ def test_paradox_needs_an_upgrade_only_for_debuff_resist(assets):
     assert notes["Spirit damage"].text == "Spirit damage from H10: Spellbreaker."
 
 
+def test_fit_records_accept_the_original_positional_arguments():
+    answer = build_ranking.FitAnswer(123, False, (10,))
+    note = build_ranking.FitNote("Healing", (10,), (answer,), (), "Healing from H10.")
+    assert note.text == "Healing from H10."
+    assert note.after_upgrade == answer.after_upgrade == ()
+
+
 def test_upgrade_labels_do_not_repeat_the_same_target(assets):
     enemies = {PARADOX: CONTROLLERS[PARADOX], DYNAMO: CONTROLLERS[DYNAMO]}
     note = fit(assets, enemies, "Debuff Reducer")["Crowd control"]

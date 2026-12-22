@@ -717,8 +717,8 @@ The picks text names at most two heroes and gives each one's team. Only
 name a picked hero when both its contribution and the sum for all picked
 heroes agree with the full group's sign. Each named pick must contribute
 at least as much in absolute terms as the strongest pick with the opposite
-sign. If no pick qualifies, say "The hero picks are mixed." The amount
-always represents the whole group.
+sign. If no pick qualifies, explain which team the combined picks favor
+without singling out a hero. The amount always represents the whole group.
 
 Each factor's `text` describes the snapshot. Its `favors` field follows the
 contribution sign, even when a lead favors the enemy in the model. This

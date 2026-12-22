@@ -122,7 +122,7 @@ export function Results({
   const player = byId.get(draft.hero_id)!;
   const sides = draft.side
     ? [
-        sideNames[draft.side],
+        `${sideNames[draft.side]} · Your team`,
         sideNames[draft.side === "Team0" ? "Team1" : "Team0"],
       ]
     : ["Your team", "Enemy team"];

@@ -191,6 +191,16 @@ function FitNotes({
       )
       .join(", ");
   }
+  function coverage(targets: number[], answer: Schema["FitAnswer"]) {
+    const missed = targets.filter((id) => !answer.enemy_ids.includes(id));
+    if (missed.length >= answer.enemy_ids.length) {
+      return names(answer.enemy_ids, answer.after_upgrade);
+    }
+    const scope = missed.length ? `All except ${names(missed)}` : "All";
+    return answer.after_upgrade?.length
+      ? `${scope} (${names(answer.after_upgrade)} after an upgrade)`
+      : scope;
+  }
   return (
     <div className="fit">
       <small>Enemy fit</small>
@@ -205,7 +215,7 @@ function FitNotes({
             <p key={answer.item_id}>
               {items.get(answer.item_id) ?? "Unknown item"}
               {answer.optional && " (optional)"} ·{" "}
-              {names(answer.enemy_ids, answer.after_upgrade)}
+              {coverage(note.enemy_ids, answer)}
             </p>
           ))}
           {!!note.unanswered.length && (
@@ -333,7 +343,7 @@ export function CommunityBuilds({
           )}
           {showFit && (
             <>
-              <h3 ref={matchup.heading} tabIndex={-1}>
+              <h3 className="srOnly" ref={matchup.heading} tabIndex={-1}>
                 Enemy fit by build
               </h3>
               <Feedback
