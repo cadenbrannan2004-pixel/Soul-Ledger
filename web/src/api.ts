@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useRef, useCallback } from "react";
 import type { Draft, Hero, Prediction } from "./model";
 
 import type { components } from "./schema";
@@ -70,10 +70,24 @@ function useRequest<T>(
       controller.abort();
     };
   }, [load, current, enabled]);
+  const heading = useRef<HTMLHeadingElement>(null);
+  const retried = useRef<typeof load | null>(null);
+  useEffect(() => {
+    if (current && retried.current === load) {
+      retried.current = null;
+      if (current.data && document.activeElement === document.body) {
+        heading.current?.focus();
+      }
+    }
+  }, [load, current]);
   return {
+    heading,
     data: current?.data,
     error: current?.error,
-    retry: () => setState(undefined),
+    retry: () => {
+      retried.current = load;
+      setState(undefined);
+    },
   };
 }
 

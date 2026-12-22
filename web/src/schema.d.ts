@@ -224,6 +224,8 @@ export interface components {
             optional: boolean;
             /** Enemy Ids */
             enemy_ids: number[];
+            /** After Upgrade */
+            after_upgrade: number[];
         };
         /**
          * FitNote
@@ -238,6 +240,8 @@ export interface components {
             answers: components["schemas"]["FitAnswer"][];
             /** Unanswered */
             unanswered: number[];
+            /** After Upgrade */
+            after_upgrade: number[];
             /** Text */
             text: string;
         };

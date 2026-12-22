@@ -42,6 +42,12 @@ Do not edit between the markers.
 
 ### Milestone 4: Live In-Game Companion Web App
 
+- Redesigned hero select, matchup and the broadcast demo with cropped
+  portraits, a black background and green and red stats. Browse expandable
+  builds alongside Recommended items. See the margin behind Proven and
+  which enemies each item answers after upgrades. Failed requests return
+  focus to their heading on recovery (M4-15).
+
 - Browse community builds with just your hero, copy a Build ID and check
   ability order and item paths. Check enemy fit without losing the ranking.
   Below the forecast and threats, open a separate draft

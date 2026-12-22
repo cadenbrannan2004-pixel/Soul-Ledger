@@ -40,11 +40,7 @@ function Feedback({
   loading: string;
 }) {
   const fitReady = panel === "enemy fit" && data?.status === "ready";
-  const retryable =
-    error ||
-    data?.status === "insufficient_evidence" ||
-    data?.status === "unavailable" ||
-    warnings.length > 0;
+  const retryable = error || data?.status === "unavailable";
   return (
     <>
       <p role="status" className={fitReady ? "srOnly" : undefined}>
@@ -141,9 +137,11 @@ export function BuyPlan({ draft, heroes }: { draft: Draft; heroes: Hero[] }) {
   const minor = skipped.filter((s) => s.reason === "below_threshold");
   return (
     <section className="panel recommendations">
-      <h2>Buy plan</h2>
+      <h2 ref={request.heading} tabIndex={-1}>
+        Recommended items
+      </h2>
       <Feedback
-        panel="buy plan"
+        panel="recommended items"
         {...request}
         loading="Checking counter items…"
       />
@@ -170,88 +168,137 @@ export function BuyPlan({ draft, heroes }: { draft: Draft; heroes: Hero[] }) {
   );
 }
 
+function FitNotes({
+  notes,
+  heroes,
+  path,
+}: {
+  notes: Schema["FitNote"][];
+  heroes: Hero[];
+  path: Schema["RankedBuild"]["item_path"];
+}) {
+  const items = new Map(
+    path.flatMap((section) =>
+      section.items.map((item) => [item.item_id, item.name] as const),
+    ),
+  );
+  function names(ids: number[], later: number[] = []) {
+    return ids
+      .map(
+        (id) =>
+          (heroes.find((h) => h.id === id)?.name ?? "Unknown hero") +
+          (later.includes(id) ? " (after an upgrade)" : ""),
+      )
+      .join(", ");
+  }
+  return (
+    <div className="fit">
+      <small>Enemy fit</small>
+      {!notes.length && <p>No matchup notes available.</p>}
+      {notes.map((note) => (
+        <div key={note.need}>
+          <p>
+            <b>{needLabel(note.need)}</b> from{" "}
+            {names(note.enemy_ids, note.after_upgrade)}
+          </p>
+          {note.answers.map((answer) => (
+            <p key={answer.item_id}>
+              {items.get(answer.item_id) ?? "Unknown item"}
+              {answer.optional && " (optional)"} ·{" "}
+              {names(answer.enemy_ids, answer.after_upgrade)}
+            </p>
+          ))}
+          {!!note.unanswered.length && (
+            <p>No confirmed answer to {names(note.unanswered)}.</p>
+          )}
+        </div>
+      ))}
+      {notes.some((n) => n.unanswered.length > 0) && (
+        <p>
+          No confirmed answer means we couldn’t verify one. The build may still
+          have one.
+        </p>
+      )}
+    </div>
+  );
+}
+
 function Build({
   build,
   old,
   fit,
+  heroes,
 }: {
   build: Schema["RankedBuild"];
   old: boolean;
-  fit?: Schema["FitNote"][];
+  fit?: Schema["RankedBuild"] | null;
+  heroes: Hero[];
 }) {
   const { ability_order, item_path } = build;
   return (
-    <article>
-      <h3>{build.name}</h3>
-      <BuildId id={build.build_id} />
-      <p>
-        {build.proven && <b className="up">Proven · </b>}
-        {build.reason.replace(/, a cautious lead of .*$/, ".")}
-      </p>
-      {old && <span className="tag">Old</span>}
-      {build.outdated.map((note) => (
-        <p key={note}>{note}</p>
-      ))}
-      {fit && (
-        <div className="fit">
-          <small>Enemy fit</small>
-          {fit.length === 0 && <p>No matchup notes available.</p>}
-          {fit.map((note) => (
-            <p key={note.need}>
-              <b>{needLabel(note.need)}</b>
-              {/* Keep the API’s target and upgrade notes, omit numeric cutoffs. */}
-              {note.text
-                .slice(note.need.length)
-                .replace(
-                  /: (?!No confirmed answer)/,
-                  " — answered in this build by ",
-                )
-                .replace(/ \(looked for .*?\)\.$/, ".")}
-            </p>
-          ))}
-          {fit.some((n) => n.unanswered.length > 0) && (
-            <p>
-              No confirmed answer means we couldn’t verify one. The build may
-              still have one.
-            </p>
-          )}
-        </div>
-      )}
-
-      <small>Ability order</small>
-      <p>
-        {ability_order
-          .map((a) =>
-            a.unlock ? "Unlock " + a.name : a.name + " +" + a.cost + " AP",
-          )
-          .join(" → ") || "No ability order listed."}
-      </p>
-      <small>Item path</small>
-      {!item_path.length && <p>No items listed.</p>}
-      {item_path.map((section, i) => (
-        <p key={i} className="pathSection">
-          <b>
-            {section.name} {section.optional && "(optional)"}
-          </b>{" "}
-          {section.items.map((item, j) => (
-            <span key={j}>
-              {j > 0 && " · "}
-              {item.name}
-              {!item.available && (
-                <strong className="down"> (unavailable)</strong>
-              )}
+    <article className="buildRow">
+      <Collapsible.Root>
+        <div className="buildSummary">
+          <Collapsible.Trigger className="buildTrigger">
+            <span className="buildName">{build.name}</span>
+            <span className="badges">
+              {build.proven && <b className="up">Proven</b>}
+              {old && <span className="tag">Old</span>}
             </span>
+            <span>{(build.win_rate * 100).toFixed(1)}% wins</span>
+            <span>{build.matches.toLocaleString("en-US")} games</span>
+            <span>{build.players.toLocaleString("en-US")} players</span>
+          </Collapsible.Trigger>
+          <BuildId id={build.build_id} />
+        </div>
+        <Collapsible.Panel className="buildBody">
+          <p>{build.reason}</p>
+          {build.outdated.map((note) => (
+            <p key={note}>{note}</p>
           ))}
-        </p>
-      ))}
+          {fit === null && <p>No matchup notes available for this build.</p>}
+          {fit && (
+            <FitNotes heroes={heroes} path={fit.item_path} notes={fit.fit} />
+          )}
+
+          <small>Ability order</small>
+          <p>
+            {ability_order
+              .map((a) =>
+                a.unlock ? "Unlock " + a.name : a.name + " +" + a.cost + " AP",
+              )
+              .join(" → ") || "No ability order listed."}
+          </p>
+          <small>Item path</small>
+          {!item_path.length && <p>No items listed.</p>}
+          {item_path.map((section, i) => (
+            <p key={i} className="pathSection">
+              <b>
+                {section.name} {section.optional && "(optional)"}
+              </b>{" "}
+              {section.items.map((item, j) => (
+                <span key={j}>
+                  {j > 0 && " · "}
+                  {item.name}
+                  {!item.available && (
+                    <strong className="down"> (unavailable)</strong>
+                  )}
+                </span>
+              ))}
+            </p>
+          ))}
+        </Collapsible.Panel>
+      </Collapsible.Root>
     </article>
   );
 }
 
 export function CommunityBuilds({
+  heroes,
   heroId,
   enemies,
 }: {
+  heroes: Hero[];
   heroId: number;
   enemies?: number[];
 }) {
@@ -262,7 +309,9 @@ export function CommunityBuilds({
   const matchup = useBuilds(heroId, enemies, showFit);
   return (
     <section className="panel recommendations">
-      <h2>Community builds</h2>
+      <h2 ref={request.heading} tabIndex={-1}>
+        Community builds
+      </h2>
       <p>Ranked by win rate and player count.</p>
       <Feedback
         panel="builds"
@@ -283,26 +332,32 @@ export function CommunityBuilds({
             </Toggle>
           )}
           {showFit && (
-            <Feedback
-              panel="enemy fit"
-              {...matchup}
-              warnings={matchup.data?.warnings.filter(
-                (warning) => !ranking.warnings.includes(warning),
-              )}
-              loading="Checking enemy fit…"
-            />
+            <>
+              <h3 ref={matchup.heading} tabIndex={-1}>
+                Enemy fit by build
+              </h3>
+              <Feedback
+                panel="enemy fit"
+                {...matchup}
+                warnings={matchup.data?.warnings.filter(
+                  (warning) => !ranking.warnings.includes(warning),
+                )}
+                loading="Checking enemy fit…"
+              />
+            </>
           )}
           <p>{ranking.caveat}</p>
           {ranking.builds.map((build) => (
             <Build
               key={build.build_id}
+              heroes={heroes}
               build={build}
               old={build.last_updated < ranking.major_patch}
               fit={
                 showFit && matchup.data?.status === "ready"
                   ? (matchup.data.builds.find(
                       (entry) => entry.build_id === build.build_id,
-                    )?.fit ?? [])
+                    ) ?? null)
                   : undefined
               }
             />

@@ -416,7 +416,7 @@ builds, with the delay labeled.
     and M4-17. A live `/v1/matches/active` response included account and hero
     IDs on both eight- and twelve-player rosters. Keep manual entry available.
 
-- [ ] **M4-15** `ui`: Redesign the web app's visual style
+- [x] **M4-15** `ui`: Redesign the web app's visual style
   - Goal: make hero select, results and the broadcast demo easy to scan beside the game.
   - Done when: the owner picks a direction from mockups and the app uses it
     across desktop and phone widths with existing features intact.

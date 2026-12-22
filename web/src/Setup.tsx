@@ -1,7 +1,7 @@
 import { Button } from "@base-ui/react/button";
 import { Input } from "@base-ui/react/input";
 import { Select } from "@base-ui/react/select";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useHeroes } from "./api";
 import { Art } from "./art";
 import { sideNames, type Draft, type Hero } from "./model";
@@ -63,8 +63,12 @@ function Choice<T extends number | string>({
 const empty: (Hero | null)[] = Array(12).fill(null);
 const teams = ["Your team", "Enemy team"];
 
-export function Setup() {
-  const { data: heroes, error, retry } = useHeroes();
+export function Setup({
+  onHeroChange,
+}: {
+  onHeroChange: (hero: Hero | null) => void;
+}) {
+  const { data: heroes, error, retry, heading } = useHeroes();
   const [picks, setPicks] = useState(empty);
   const [mine, setMine] = useState(0);
   const [side, setSide] = useState<Side>("unknown");
@@ -76,11 +80,16 @@ export function Setup() {
   const search = useRef<HTMLInputElement>(null);
   const submit = useRef<HTMLButtonElement>(null);
 
+  const player = picks[mine];
+  useEffect(() => onHeroChange(player), [player, onHeroChange]);
+
   if (!heroes)
     return (
       <main className="setup">
         <div className="heading">
-          <h1>Hero select</h1>
+          <h1 ref={heading} tabIndex={-1}>
+            Hero select
+          </h1>
         </div>
         <div className="panel notice" role="status">
           {error ?? "Loading heroes…"}
@@ -106,7 +115,6 @@ export function Setup() {
   );
   const first = available.find((h) => !selected.has(h.id));
   const ready = active === -1;
-  const player = picks[mine];
 
   if (browse && player)
     return (
@@ -119,6 +127,7 @@ export function Setup() {
           }}
         />
         <CommunityBuilds
+          heroes={heroes}
           heroId={player.id}
           enemies={
             picks.slice(6).every(Boolean)
@@ -163,8 +172,9 @@ export function Setup() {
         </Button>
         <div className="row heading">
           <div>
-            <small>Instant Matchup</small>
-            <h1>Hero select</h1>
+            <h1 ref={heading} tabIndex={-1}>
+              Hero select
+            </h1>
           </div>
           <Button
             className="browse"

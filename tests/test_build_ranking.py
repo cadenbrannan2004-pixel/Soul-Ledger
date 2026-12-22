@@ -324,6 +324,7 @@ def test_control_credits_only_items_that_work_on_each_hero(assets, name, fails_o
     assert ("not H" in note.text) == bool(works and fails_on)
     assert ("No confirmed answer" in note.text) == bool(fails_on)
     # Paradox's swap needs no upgrade. Drifter's silence does.
+    assert note.after_upgrade == (64,)
     assert "H64 (after an upgrade)" in note.text
     assert "H10 (after an upgrade)" not in note.text
 
@@ -397,6 +398,7 @@ def test_paradox_needs_an_upgrade_only_for_debuff_resist(assets):
 def test_upgrade_labels_do_not_repeat_the_same_target(assets):
     enemies = {PARADOX: CONTROLLERS[PARADOX], DYNAMO: CONTROLLERS[DYNAMO]}
     note = fit(assets, enemies, "Debuff Reducer")["Crowd control"]
+    assert note.answers[0].after_upgrade == (10,)
     assert "Debuff Reducer (only H10 after an upgrade)." in note.text
     note = fit(assets, {DRIFTER: CONTROLLERS[DRIFTER]}, "Unstoppable")["Crowd control"]
     assert note.text == "Crowd control from H64 (after an upgrade): Unstoppable."

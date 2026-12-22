@@ -19,14 +19,22 @@ function Points({ change }: { change: number }) {
   );
 }
 
-function Forecast({ prediction }: { prediction: Prediction }) {
+function Forecast({
+  prediction,
+  heading,
+}: {
+  prediction: Prediction;
+  heading: React.Ref<HTMLHeadingElement>;
+}) {
   const { win_probability, base_probability, factors, other, warnings, side } =
     prediction;
   const chance = Number((100 * win_probability).toFixed(1));
   const outlook = chance < 49 ? "Behind" : chance > 51 ? "Ahead" : "About even";
   return (
     <section className="panel forecast" data-outlook={outlook}>
-      <h2>Win probability</h2>
+      <h2 ref={heading} tabIndex={-1}>
+        Win probability
+      </h2>
       <div className="estimate">
         <strong>{percent(win_probability)}</strong>
         <span>
@@ -107,14 +115,40 @@ export function Results({
   heroes: Hero[];
   onEdit: () => void;
 }) {
-  const { data, error, retry } = useMatchup(draft);
+  const { data, error, retry, heading } = useMatchup(draft);
   const [plan, setPlan] = useState(false);
   const [builds, setBuilds] = useState(false);
   const byId = new Map(heroes.map((h) => [h.id, h]));
   const player = byId.get(draft.hero_id)!;
+  const sides = draft.side
+    ? [
+        sideNames[draft.side],
+        sideNames[draft.side === "Team0" ? "Team1" : "Team0"],
+      ]
+    : ["Your team", "Enemy team"];
   return (
     <main className="setup results">
       <PlayerHeading player={player} onEdit={onEdit} />
+      <div className="draftSummary">
+        {[draft.your_team, draft.enemy_team].map((team, index) => (
+          <section key={index} className={index ? "enemy" : "friendly"}>
+            <h2 className="team">{sides[index]}</h2>
+            <div className="cards">
+              {team.map((id) => {
+                const hero = byId.get(id);
+                return (
+                  hero && (
+                    <div key={id}>
+                      <Art asset={hero} portrait />
+                      <span>{hero.name}</span>
+                    </div>
+                  )
+                );
+              })}
+            </div>
+          </section>
+        ))}
+      </div>
       <div role="status" className={data ? "srOnly" : "panel notice"}>
         {data
           ? `Your team has a ${percent(data.win_probability)} win probability. Six threats ranked for ${player.name}.`
@@ -123,7 +157,7 @@ export function Results({
       </div>
       {data && (
         <div className="predictions">
-          <Forecast prediction={data} />
+          <Forecast heading={heading} prediction={data} />
           <section className="panel ranking">
             <h2>Who Counters You</h2>
             {!data.threats.some((threat) => threat.counters_you) && (
@@ -154,7 +188,7 @@ export function Results({
       )}
       <div className="actions">
         <Toggle pressed={plan} onPressedChange={setPlan}>
-          Buy plan
+          Recommended items
         </Toggle>
         <Toggle pressed={builds} onPressedChange={setBuilds}>
           Community builds
@@ -164,7 +198,11 @@ export function Results({
         <div className="suggestions">
           {plan && <BuyPlan draft={draft} heroes={heroes} />}
           {builds && (
-            <CommunityBuilds heroId={player.id} enemies={draft.enemy_team} />
+            <CommunityBuilds
+              heroes={heroes}
+              heroId={player.id}
+              enemies={draft.enemy_team}
+            />
           )}
         </div>
       )}

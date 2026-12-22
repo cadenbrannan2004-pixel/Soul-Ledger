@@ -145,7 +145,7 @@ hand. CI fails if it is stale.
 | `src/soulledger/api.py` | 322 | implemented |
 | `src/soulledger/assets.py` | 277 | implemented |
 | `src/soulledger/baseline.py` | 220 | implemented |
-| `src/soulledger/build_ranking.py` | 532 | implemented |
+| `src/soulledger/build_ranking.py` | 537 | implemented |
 | `src/soulledger/buy_plan.py` | 608 | implemented |
 | `src/soulledger/config.py` | 16 | implemented |
 | `src/soulledger/dataset.py` | 212 | implemented |
@@ -154,7 +154,7 @@ hand. CI fails if it is stale.
 | `src/soulledger/ingest.py` | 174 | implemented |
 | `src/soulledger/recommender.py` | 232 | implemented |
 | `src/soulledger/service/__init__.py` | 0 | stub |
-| `src/soulledger/service/app.py` | 250 | implemented |
+| `src/soulledger/service/app.py` | 252 | implemented |
 | `src/soulledger/service/live.py` | 0 | stub |
 | `src/soulledger/service/matchup.py` | 160 | implemented |
 | `src/soulledger/spikes.py` | 149 | implemented |
@@ -202,11 +202,11 @@ hand. CI fails if it is stale.
 | Milestone 1: Data Layer, Game Assets & Deadlock API Clients | 7/7 | complete |
 | Milestone 2: Win Probability, Threat & Explainability Engine | 8/8 | complete |
 | Milestone 3: Counter-Item & Community Build Recommender | 3/5 | in progress |
-| Milestone 4: Section 1 MVP — Live In-Game Companion Web App | 7/19 | in progress |
+| Milestone 4: Section 1 MVP — Live In-Game Companion Web App | 8/19 | in progress |
 | Milestone 5: Section 2 — Post-Match Companion | 0/7 | planned |
 | Milestone 6: Section 3 — Build Playground & Desktop Packaging | 0/6 | planned |
 
-32/59 cards complete across 7 milestones.
+33/59 cards complete across 7 milestones.
 
 ### Architecture decisions (`docs/DECISIONS.md`)
 

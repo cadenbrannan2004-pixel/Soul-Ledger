@@ -107,12 +107,12 @@ or invalid model returns 503. Back up any local retraining work, run
 and restart the service. The first prediction each UTC day may need the Deadlock
 API to fetch matchup and synergy data. If that fails, retry when the API recovers.
 
-### Get a buy plan or browse builds
+### See recommended items or browse builds
 
 Pick your hero and choose **Browse builds** to copy a Build ID or inspect
-the ability order and item path. With six enemies picked, **Enemy fit**
+the ability order and item path. Expand a build by selecting its name. With six enemies picked, **Enemy fit**
 adds matchup notes without changing the order. For counter purchases, fill
-both teams and choose **View matchup** then **Buy plan**. You can open
+both teams and choose **View matchup** then **Recommended items**. You can open
 either panel or both and retry each independently.
 
 From the API, send the same draft as for a prediction to get optional
