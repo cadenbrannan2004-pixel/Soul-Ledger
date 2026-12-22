@@ -1505,7 +1505,8 @@ CDN URLs. A local SVG covers missing artwork. No asset refresh is needed for tes
 
 The M4-15 sidebar becomes a compact header on narrow screens. It shows
 the active hero and a disabled Steam sign-in control until M4-17. The
-Eternus-inspired mark is an inline line drawing. The badge catalog and
+sidebar and favicon share a monochrome Deadlock eye in `web/public/eye.svg`.
+The badge catalog and
 artwork review remain in M4-19. Space Grotesk and Atkinson Hyperlegible
 are served locally from `web/src/fonts/` with their SIL Open Font Licences.
 

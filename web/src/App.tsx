@@ -43,24 +43,7 @@ export default function App() {
       <header>
         <div className="mast">
           <div className="brand">
-            <svg
-              aria-hidden="true"
-              viewBox="0 0 64 50"
-              width="38"
-              height="32"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2.2"
-              strokeLinejoin="round"
-            >
-              <path
-                id="wing"
-                d="M32 43 25 37Q14 38 2 21L17 25Q9 19 6 5L26 18 32 2M25 37 29 32 16 25M26 18 29 24 15 15"
-              />
-              <use href="#wing" transform="translate(64 0) scale(-1 1)" />
-              <circle cx="32" cy="28" r="6" />
-              <path d="M32 12v9M32 35v7M27 41l5 6 5-6" />
-            </svg>
+            <img src="/eye.svg" alt="" width="32" height="32" />
             SoulLedger
           </div>
           <Button disabled className="steam">

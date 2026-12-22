@@ -456,10 +456,9 @@ builds, with the delay labeled.
     Track the owner independently, deduplicate by account and match, show
     coverage and delay, and offer M4-14 entry when discovery fails.
 - [ ] **M4-19** `ui`: Rank badges and SoulLedger logo
-  - Goal: show every rank tier and use a white outline of the Eternus symbol
-    as the SoulLedger logo.
+  - Goal: show every rank tier and keep the Deadlock eye as the app logo.
   - Done when: asset tests cover every tier, divisions and missing badges,
-    and visual tests show the outline at navigation and favicon sizes.
+    and visual tests show the eye at navigation and favicon sizes.
   - Notes: [rank assets](https://api.deadlock-api.com/v1/assets/ranks)
     returned tiers 0–11 with image URLs. The tier 11 division 6 image endpoint
     returned a PNG. These are Deadlock game assets. The API's MIT licence

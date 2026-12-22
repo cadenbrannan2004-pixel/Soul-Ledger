@@ -42,6 +42,7 @@ Do not edit between the markers.
 
 ### Milestone 4: Live In-Game Companion Web App
 
+- Added the Deadlock eye to the sidebar and browser tab (M4-15).
 - Redesigned hero select, matchup and the broadcast demo with cropped
   portraits, a black background and green and red stats. Browse expandable
   builds alongside Recommended items. See the margin behind Proven and
