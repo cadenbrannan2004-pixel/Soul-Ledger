@@ -464,6 +464,31 @@ builds, with the delay labeled.
     returned a PNG. These are Deadlock game assets. The API's MIT licence
     covers its code. No artwork licence was identified in the response.
     Verify and document reuse and adaptation rights before shipping the art.
+- [ ] **M4-20** `data`: Verify live hero positions at death
+  - Goal: extend the M1-2 probe to measure position coverage and update
+    frequency for each hero, especially around deaths and respawns.
+  - Done when: a recorded SSE replay test joins victim pawn indexes to
+    positions at or before the kill tick. Report missing and stale samples,
+    verify world coordinates against finished metadata, and document when
+    to defer plotting until the match ends.
+  - Notes: the [demo schema](https://api.deadlock-api.com/v1/matches/demo/schema)
+    lists `HeroKilledEvent.entindex_victim` and `tick` but no position.
+    In match 158555352, `/v1/matches/demo/live/query` returned all six
+    `CCitadelPlayerPawn` fields (`CBodyComponent__m_cellX/Y/Z` and
+    `CBodyComponent__m_vecX/Y/Z`) across 2,688 consecutive game ticks
+    (97,501–100,188 at 64 ticks/s). Pawn 95 changed on 2,682 of 2,687
+    transitions. Only seven of twelve pawn indexes appeared every tick.
+    The requested `m_nHeroID` was absent. Verify identity, cell decoding
+    and death-time accuracy before relying on these samples.
+- [ ] **M4-21** `ui`: Death heat map on the live match screen
+  - Goal: plot each death as it arrives using the victim's last reliable
+    position at or before death. If live positions prove unreliable, show
+    the finished map when match metadata becomes available.
+  - Done when: a replay test covers live updates, reconnects without
+    duplicate deaths, missing positions and the switch to finished data.
+  - Notes: depends on M4-3, M4-4 and M4-20. The live probe found gaps
+    in pawn samples and no coordinates in kill events. Never substitute a
+    respawn or killer location. Share the map projection with M5-8.
 
 ## Milestone 5: Section 2 — Post-Match Companion
 
@@ -526,6 +551,20 @@ points, WPA per player, and a build and CS review.
   - Notes: use M5-1 and M4-17. The history probe had missing badges and the
     active lookup could return no rows. Label estimates and missing coverage.
     Live discovery depends on M4-16 and links through M4-14.
+- [ ] **M5-8** `ui`: Death heat map for finished matches
+  - Goal: show where players died on the minimap in the post-match page
+    (M5-6) and player overview (M5-7). Filter by team, player and game time.
+  - Done when: a fixture test plots all 58 deaths from match 153225095,
+    checks slot 8 at 501 seconds near pixel (847, 484) on the 1024 × 1024
+    image, and verifies each filter and missing-position handling.
+  - Notes: [match metadata](https://api.deadlock-api.com/v1/matches/153225095/metadata)
+    returned player `death_details` with `game_time_s`, `killer_player_slot`,
+    `death_pos` and `killer_pos` (x, y, z). Plot the victim's `death_pos`.
+    [Map assets](https://api.deadlock-api.com/v1/assets/map) supplied
+    `images.minimap` and radius 10,752. For this map the normalized left
+    and top coordinates `0.5 + x / (2 × radius)` and `0.5 - y / (2 × radius)`
+    matched all 911 world/relative position pairs to four decimal places.
+    Use the matching map's radius and image dimensions.
 
 ## Milestone 6: Section 3 — Build Playground & Desktop Packaging
 
