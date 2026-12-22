@@ -202,11 +202,11 @@ hand. CI fails if it is stale.
 | Milestone 1: Data Layer, Game Assets & Deadlock API Clients | 7/7 | complete |
 | Milestone 2: Win Probability, Threat & Explainability Engine | 8/8 | complete |
 | Milestone 3: Counter-Item & Community Build Recommender | 3/5 | in progress |
-| Milestone 4: Section 1 MVP — Live In-Game Companion Web App | 7/14 | in progress |
+| Milestone 4: Section 1 MVP — Live In-Game Companion Web App | 7/15 | in progress |
 | Milestone 5: Section 2 — Post-Match Companion | 0/6 | planned |
 | Milestone 6: Section 3 — Build Playground & Desktop Packaging | 0/5 | planned |
 
-32/52 cards complete across 7 milestones.
+32/53 cards complete across 7 milestones.
 
 ### Architecture decisions (`docs/DECISIONS.md`)
 

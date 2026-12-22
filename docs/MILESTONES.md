@@ -413,6 +413,11 @@ builds, with the delay labeled.
   - Notes: depends on the M4-3 live adapter. Replace the broadcast demo
     entry point once the live view is available.
 
+- [ ] **M4-15** `ui`: Redesign the web app's visual style
+  - Goal: make hero select, results and the broadcast demo easy to scan beside the game.
+  - Done when: the owner picks a direction from mockups and the app uses it
+    across desktop and phone widths with existing features intact.
+
 ## Milestone 5: Section 2 — Post-Match Companion
 
 Review a finished match: how win probability moved, who moved it, and what to buy and farm
