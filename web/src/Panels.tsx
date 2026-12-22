@@ -1,5 +1,5 @@
-import { Button } from "@base-ui/react/button";
-import { useId, useState } from "react";
+import { BuildId } from "./BuildId";
+import { useId } from "react";
 import { Art, Inventory, cost } from "./art";
 import type { Match } from "./model";
 
@@ -188,15 +188,6 @@ export function Purchases({ purchases }: Pick<Match, "purchases">) {
 }
 
 function Build({ build }: { build: Match["builds"][number] }) {
-  const [label, setLabel] = useState("Copy");
-  async function copy() {
-    try {
-      await navigator.clipboard.writeText(String(build.id));
-      setLabel("Copied");
-    } catch {
-      setLabel("Select ID to copy manually");
-    }
-  }
   return (
     <article>
       <div className="row">
@@ -208,18 +199,7 @@ function Build({ build }: { build: Match["builds"][number] }) {
         <Inventory items={build.path} />
         <span>Abilities {build.order}</span>
       </div>
-      <div className="row">
-        <span>
-          Build ID <code>{build.id}</code>
-        </span>
-        <Button
-          aria-label={`Copy Build ID ${build.id}`}
-          onClick={copy}
-          aria-live="polite"
-        >
-          {label}
-        </Button>
-      </div>
+      <BuildId id={build.id} />
     </article>
   );
 }

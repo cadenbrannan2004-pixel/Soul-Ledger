@@ -1533,6 +1533,18 @@ with React `Activity`, aborting pending requests and restarting them on
 return. Completed results and roster selections survive the switch. A
 late response cannot overwrite a retry or a newer draft.
 
+`Recommendations.tsx` (M4-10 and M4-11) uses the same 15-second request
+hook separately for the plan and builds. Each loads on demand. Editing
+unmounts both panels and cancels pending requests. From the picker, browsing
+requires only the player's hero and skips prediction and the plan entirely.
+The forecast and threat list precede both panels. With six opponents, enabling
+fit sends a separate request keyed by hero and opponent IDs. Notes attach by
+Build ID. Loading, retrying or hiding fit leaves the standalone ranking visible.
+Ability order and item sections are expanded by default.
+Both views keep server order and flag builds last updated before the major
+patch. The plan uses the fit labels for shared needs and hides low-priority
+threats behind a disclosure. Live next-item estimates await M3-2.
+
 Only **Broadcast demo** uses `mock/match.ts` and `Panels.tsx` for the simulated
 scoreboard, clock, trend, alerts, purchases and builds. The demo remains
 available without the service. M4-14 will add a real live match finder.

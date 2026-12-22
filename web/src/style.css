@@ -1015,3 +1015,111 @@ button:disabled {
     font-size: 16px;
   }
 }
+
+/* Hero-select recommendations */
+.browse:enabled,
+.actions button[aria-pressed="true"],
+.recommendations button[aria-pressed="true"] {
+  color: var(--gold);
+  border-color: var(--gold);
+}
+.actions,
+.buildId {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--sm);
+  margin-top: var(--md);
+}
+.suggestions {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 440px), 1fr));
+  align-items: start;
+  gap: var(--md);
+}
+.browse:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.skipped {
+  margin-top: var(--lg);
+  padding: var(--md);
+  background: var(--bg);
+  border-radius: 6px;
+}
+.pathSection b {
+  display: block;
+}
+.suggestions,
+.results > .recommendations {
+  margin-top: var(--md);
+}
+.recommendations {
+  overflow-wrap: anywhere;
+}
+.recommendations h3 {
+  font: bold 19px/1.25 var(--display);
+  margin: 0;
+}
+.recommendations p {
+  margin-top: 7px;
+  color: var(--muted);
+}
+.recommendations .advice,
+.recommendations b:not(.up) {
+  color: var(--ink);
+}
+.recommendations .detail {
+  padding: 0;
+  margin: 0;
+  border: none;
+}
+.recommendations button,
+.recommendations .tag {
+  display: inline-block;
+  margin-top: var(--sm);
+  padding: 6px 10px;
+}
+.recommendations [aria-expanded]::after {
+  content: " +" / "";
+}
+.recommendations [aria-expanded="true"]::after {
+  content: " −" / "";
+}
+.recommendations article small {
+  margin-top: var(--md);
+}
+.recommendations .detail small {
+  margin: 0 0 4px;
+}
+.buildId {
+  margin-top: 8px;
+  color: var(--gold);
+}
+.buildId strong {
+  user-select: all;
+  font: bold 21px monospace;
+}
+.buildId button {
+  margin: 0;
+}
+.buildId span {
+  font-size: 13px;
+}
+@media (max-width: 730px) {
+  .browse {
+    padding: 5px 8px;
+    font-size: 13px;
+  }
+  .recommendations {
+    padding: var(--md);
+  }
+  .portrait {
+    scroll-margin-top: 410px;
+  }
+}
+@media (max-width: 420px) {
+  .draftTop .heading small {
+    display: none;
+  }
+}

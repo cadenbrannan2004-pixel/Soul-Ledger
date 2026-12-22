@@ -359,7 +359,7 @@ builds, with the delay labeled.
     Replace the spike `role="alert"` with a polite live region that announces only
     new spikes. Announce the Copy button's status in a separate `aria-live` span. Optional toolkit:
     `motion` for threat reordering/alerts and `@phosphor-icons/react` for icons.
-- [ ] **M4-10** `ui`: Counter-item and next-item panel
+- [x] **M4-10** `ui`: Counter-item and next-item panel
   - Goal: show the draft buy plan independently of builds. Include timing,
     components, tier, slot, soul cost, activation and named enemy reasons.
     Show `+Win%` only with supported live next-item estimates.
@@ -375,8 +375,9 @@ builds, with the delay labeled.
     `below_threshold` by default: a score against a threshold means nothing
     to a player. Handle a 200 with `insufficient_evidence` as well as a 503.
     A purchase built from a component gives no remaining cost.
+    Live next-item estimates and `+Win%` remain with M3-2.
     The app's info-level logs do not appear under uvicorn's default logging.
-- [ ] **M4-11** `ui`: Community build panel with Build ID
+- [x] **M4-11** `ui`: Community build panel with Build ID
   - Goal: browse builds without choosing a buy plan or entering opponents.
     Default to merit (win rate and popularity). Show copyable in-game Build ID,
     ability order and item path. Enemy fit and rationale are optional extras.

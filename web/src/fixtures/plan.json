@@ -1,0 +1,162 @@
+{
+  "purchases": [
+    {
+      "item": {
+        "id": 3696726732,
+        "name": "Toxic Bullets",
+        "slot": "Weapon",
+        "cost": 3200,
+        "tier": 3,
+        "image_url": "https://assets-bucket.deadlock-api.com/assets-api-res/images/items/weapon/toxic_bullets.webp",
+        "shopable": true
+      },
+      "tag": "Anti-heal",
+      "mode": "passive",
+      "timing": "Midgame",
+      "reason": "Stack bullet hits for max-health damage on Abrams and reduced healing on Victor.",
+      "enemy_ids": [
+        6,
+        66,
+        11,
+        18,
+        4
+      ],
+      "components": [],
+      "buy_separately": false,
+      "needs": [
+        "Healing",
+        "Tank"
+      ],
+      "effects": [
+        {
+          "tag": "Anti-heal",
+          "mode": "passive",
+          "evidence": "HealAmpReceivePenaltyPercent",
+          "is_override": false
+        },
+        {
+          "tag": "Anti-tank",
+          "mode": "passive",
+          "evidence": "DotHealthPercent",
+          "is_override": false
+        }
+      ]
+    },
+    {
+      "item": {
+        "id": 2163598980,
+        "name": "Spirit Resilience",
+        "slot": "Vitality",
+        "cost": 3200,
+        "tier": 3,
+        "image_url": "https://assets-bucket.deadlock-api.com/assets-api-res/images/items/vitality/spirit_resilience.webp",
+        "shopable": true
+      },
+      "tag": "Spirit resist",
+      "mode": "innate",
+      "timing": "Midgame",
+      "reason": "Resist repeated spirit hits from Mina or Victor.",
+      "enemy_ids": [
+        63,
+        66,
+        18,
+        4
+      ],
+      "components": [],
+      "buy_separately": false,
+      "needs": [
+        "Spirit"
+      ],
+      "effects": [
+        {
+          "tag": "Spirit resist",
+          "mode": "innate",
+          "evidence": "TechResist",
+          "is_override": false
+        },
+        {
+          "tag": "Spirit resist",
+          "mode": "passive",
+          "evidence": "TechResistBelowThreshold",
+          "is_override": false
+        }
+      ]
+    },
+    {
+      "item": {
+        "id": 3357231760,
+        "name": "Unstoppable",
+        "slot": "Vitality",
+        "cost": 6400,
+        "tier": 4,
+        "image_url": "https://assets-bucket.deadlock-api.com/assets-api-res/images/items/vitality/unstoppable.webp",
+        "shopable": true
+      },
+      "tag": "CC immunity",
+      "mode": "active",
+      "timing": "Late fights",
+      "reason": "Activate before control from Mina or Abrams lands.",
+      "enemy_ids": [
+        63,
+        6,
+        66,
+        11,
+        18,
+        4
+      ],
+      "components": [
+        {
+          "id": 1047818222,
+          "name": "Debuff Reducer",
+          "slot": "Vitality",
+          "cost": 1600,
+          "tier": 2,
+          "image_url": "https://assets-bucket.deadlock-api.com/assets-api-res/images/items/vitality/debuff_reducer.webp",
+          "shopable": true
+        }
+      ],
+      "buy_separately": false,
+      "needs": [
+        "Control"
+      ],
+      "effects": [
+        {
+          "tag": "CC immunity",
+          "mode": "active",
+          "evidence": "temporary control immunity",
+          "is_override": false
+        },
+        {
+          "tag": "Debuff resist",
+          "mode": "innate",
+          "evidence": "StatusResistancePercent",
+          "is_override": false
+        }
+      ]
+    }
+  ],
+  "missing_traits": [],
+  "warnings": [],
+  "summary": "Situational buys based on the draft and past purchases. Keep your core build.",
+  "status": "ready",
+  "skipped": [
+    {
+      "need": "Melee",
+      "enemy_ids": [
+        6
+      ],
+      "score": 1.6,
+      "threshold": 2.0,
+      "reason": "below_threshold"
+    },
+    {
+      "need": "Mobile",
+      "enemy_ids": [
+        63
+      ],
+      "score": 2.05,
+      "threshold": 2.6,
+      "reason": "below_threshold"
+    }
+  ]
+}
