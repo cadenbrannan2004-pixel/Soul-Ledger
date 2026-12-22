@@ -134,8 +134,10 @@ test("a failed plan retries alone and shows the recorded purchases", async () =>
   screen.getByText("Retry recommended items").focus();
   fireEvent.click(screen.getByText("Retry recommended items"));
   await screen.findByText("Toxic Bullets");
-  expect(document.activeElement).toBe(
-    screen.getByRole("heading", { name: "Recommended items" }),
+  await waitFor(() =>
+    expect(document.activeElement).toBe(
+      screen.getByRole("heading", { name: "Recommended items" }),
+    ),
   );
   expect(fetch.mock.calls.map(([path]) => path)).toEqual([
     "/api/matchup",
@@ -196,8 +198,10 @@ test.each(["insufficient_evidence", "unavailable"])(
     await screen.findByText("Try later.");
     fireEvent.click(screen.getByText("Retry builds"));
     await screen.findByText("951864");
-    expect(document.activeElement).toBe(
-      screen.getByRole("heading", { name: "Community builds" }),
+    await waitFor(() =>
+      expect(document.activeElement).toBe(
+        screen.getByRole("heading", { name: "Community builds" }),
+      ),
     );
   },
 );

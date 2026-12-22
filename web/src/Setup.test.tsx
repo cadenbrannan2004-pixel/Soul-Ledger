@@ -4,6 +4,7 @@ import {
   fireEvent,
   render,
   screen,
+  waitFor,
   within,
 } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
@@ -284,8 +285,10 @@ test.each([
     screen.getByText("Retry matchup").focus();
     fireEvent.click(screen.getByText("Retry matchup"));
     await screen.findByText("51.2%");
-    expect(document.activeElement).toBe(
-      screen.getByRole("heading", { name: "Win probability" }),
+    await waitFor(() =>
+      expect(document.activeElement).toBe(
+        screen.getByRole("heading", { name: "Win probability" }),
+      ),
     );
     expect(fetch.mock.calls[2][1]?.body).toBe(JSON.stringify(draft));
   },
